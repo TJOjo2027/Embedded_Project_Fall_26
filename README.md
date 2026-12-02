@@ -1,4 +1,3 @@
-
 # Embedded_Project_Fall_26
 
 chud
@@ -7,4 +6,4 @@ damalie
 
 sean
 TJ Ojo
-Nick 
+Nick
