@@ -28,10 +28,6 @@ TOPICS = {
     # subsystem: drive, claw, buzzer
     # Remote Operator is PUBLISHING
     "command":"{prefix}/robot{robot}/cmd/{subsystem}",
-    # Robot N -> Remote Operator
-    # payload: robot status (optional)
-    # Remote Operator is SUBSCRIBING
-    "robot_status":"{prefix}/robot{robot}/status",
     # Field Observer -> Remote Operator
     # payload: observer message
     # Remote Operator is SUBSCRIBING
@@ -76,21 +72,24 @@ KEY_SENDER = "sender"
 KEY_TEXT = "text"
 KEY_MSG_ID = "msg_id"
 
-# Read Reciept Setting
+# Read Receipt Setting
 KEY_RECEIVED = "received"       # always true; msg_id says which message
 
 # Heartbeat Settings
 KEY_ONLINE = "online"           # true while running, false on shutdown / Last Will
 KEY_SELECTED = "selected_robot" # 1, 2, or null in the Last Will
 
-# Robot Status Settings
-KEY_DETAIL = "detail"           # short text, plus KEY_ONLINE
-
-# Claude added this, I have no idea what it doesn't but it's for site connection
-# Last Will: the broker publishes this on "status" if the station disappears
+# Claude added this
+# Last Will: registered with the broker when the station connects. If the station
+# dies without disconnecting cleanly (crash, Wi-Fi drop, power loss), the broker
+# publishes this on "status" about 1.5 x KEEPALIVE seconds later, so the robots
+# and Field Observer know the operator is gone.
 LAST_WILL = {KEY_ONLINE: False, KEY_SELECTED: None}
 
 # Keymap Settings
+# browser key code: (subsystem, action, mode, value)
+# modes: hold = start on press / stop on release, toggle = flip on press,
+# speed = add value to speed, select = switch to robot `value`, stop = stop everything
 KEYMAP = {
     "KeyW":       ("drive",  "forward",    "hold",   0),
     "KeyA":       ("drive",  "left",       "hold",   0),
