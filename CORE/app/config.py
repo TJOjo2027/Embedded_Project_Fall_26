@@ -20,7 +20,6 @@ SPEED_DEFAULT = 3
 # Timing Settings (Claude wrote site -> robot functionality for connection loss edge cases on the site)
 HEARTBEAT_PERIOD = 0.5      # how often "operator online" is published
 PAGE_TIMEOUT = 1.0          # stop robots if the web page goes quiet this long while a key is held
-NO_SIGNAL_AFTER = 2.0       # show "no signal" if a camera sends nothing this long
 
 # Topics Settings
 TOPICS = {
@@ -29,10 +28,6 @@ TOPICS = {
     # subsystem: drive, claw, buzzer
     # Remote Operator is PUBLISHING
     "command":"{prefix}/robot{robot}/cmd/{subsystem}",
-    # Robot N -> Remote Operator
-    # payload: raw JPEG bytes (not JSON)
-    # Remote Operator is SUBSCRIBING
-    "frame":"{prefix}/robot{robot}/video/frame",
     # Robot N -> Remote Operator
     # payload: robot status (optional)
     # Remote Operator is SUBSCRIBING
@@ -62,48 +57,40 @@ def topic(name, **parts):
 
 # From Claude (Quality of Service for MQTT messages, 0 = at most once, 1 = at least once, 2 = exactly once)
 QOS_COMMAND = 1             # commands, heartbeat, messages: delivery confirmed
-QOS_FRAME = 0               # video: a lost frame doesn't matter
 
 # Key Name Settings
 KEY_ACTION = "action"
 KEY_STATE = "state"
 KEY_SPEED = "speed_level"       # 1-5, in every drive command
-KEY_CLAW_OPEN = "claw_open"     # true = open, false = closed (with action "grip")
+KEY_CLAW_OPEN = "claw_open"     # true = open, false = closed (with action "claw_toggle")
 KEY_BUZZER_ON = "buzzer_on"     # true = sounding
 
 DRIVE_ACTIONS = ("forward", "backward", "left", "right", "rotate_ccw", "rotate_cw",
                  "set_speed", "stop_all")
-CLAW_ACTIONS = ("up", "down", "rotate_ccw", "rotate_cw", "grip", "stop_all")
+CLAW_ACTIONS = ("up", "down", "rotate_ccw", "rotate_cw", "claw_toggle", "stop_all")
 BUZZER_ACTIONS = ("buzzer",)
 STATES = ("start", "stop", "set")   # start = begin and keep going, stop = end it, set = apply once
 
-# --- Observer message: Field Observer -> Remote Operator ---
+# Field Observer -> Remote Operator Message Settings (Might change name, talk to Nick about them)
 KEY_SENDER = "sender"
 KEY_TEXT = "text"
 KEY_MSG_ID = "msg_id"
 
-# --- Read receipt: Remote Operator -> Field Observer ---
+# Read Reciept Setting
 KEY_RECEIVED = "received"       # always true; msg_id says which message
 
-# --- Heartbeat: Remote Operator -> Robots, Field Observer ---
+# Heartbeat Settings
 KEY_ONLINE = "online"           # true while running, false on shutdown / Last Will
 KEY_SELECTED = "selected_robot" # 1, 2, or null in the Last Will
 
-# --- Robot status (optional): Robot N -> Remote Operator ---
+# Robot Status Settings
 KEY_DETAIL = "detail"           # short text, plus KEY_ONLINE
 
+# Claude added this, I have no idea what it doesn't but it's for site connection
 # Last Will: the broker publishes this on "status" if the station disappears
 LAST_WILL = {KEY_ONLINE: False, KEY_SELECTED: None}
 
-# =============================================================================
-# 7. Key map  (Remote Operator only — not part of the ICD)
-#    browser key code: (subsystem, action, mode, value)
-#      hold   -> start on press, stop on release
-#      toggle -> flip on each press
-#      speed  -> add value to the speed level
-#      select -> switch to robot number `value`
-#      stop   -> stop everything on both robots
-# =============================================================================
+# Keymap Settings
 KEYMAP = {
     "KeyW":       ("drive",  "forward",    "hold",   0),
     "KeyA":       ("drive",  "left",       "hold",   0),
@@ -117,7 +104,7 @@ KEYMAP = {
     "ArrowDown":  ("claw",   "down",       "hold",   0),
     "ArrowLeft":  ("claw",   "rotate_ccw", "hold",   0),
     "ArrowRight": ("claw",   "rotate_cw",  "hold",   0),
-    "Space":      ("claw",   "grip",       "toggle", 0),
+    "Space":      ("claw",   "claw_toggle","toggle", 0),
     "Enter":      ("buzzer", "buzzer",     "toggle", 0),
     "Digit1":     (None,     "select",     "select", 1),
     "Digit2":     (None,     "select",     "select", 2),
