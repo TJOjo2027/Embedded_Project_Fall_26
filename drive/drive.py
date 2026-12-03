@@ -2,7 +2,7 @@ from smbus2 import SMBus, i2c_msg
 
 
 I2C_ADDR = 0x7A
-I2C_BUS = 20
+I2C_BUS = 1
 bus = None
 
 
