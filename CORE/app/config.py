@@ -44,6 +44,9 @@ TOPICS = {
     # payload: key state (optional, debugging)
     # Remote Operator is PUBLISHING
     "keys":"{prefix}/operator/keys",
+
+    "camera":"{prefix}/robot{robot}/camera/url"
+
 }
 
 # From Claude (allows topics to be generated dynamically without changing topic structure)
