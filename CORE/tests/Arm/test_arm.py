@@ -20,23 +20,37 @@ class ArmTests(unittest.TestCase):
         self.arm.move_up(500)
 
         packets = [message.packet for message in self.bus.messages]
-        self.assertFalse(self.arm.arm_is_down)
+        self.assertEqual(self.arm.first_position, 1500)
+        self.assertEqual(self.arm.second_position, 2500)
+        self.assertEqual(self.arm.third_position, 1500)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
+        self.assertEqual(packets[-3][5:], [220, 5])
+        self.assertEqual(packets[-2][5:], [196, 9])
         self.assertEqual(packets[-1][5:], [220, 5])
 
     def test_move_down_changes_position(self):
         self.arm.move_down(500)
 
         packets = [message.packet for message in self.bus.messages]
-        self.assertTrue(self.arm.arm_is_down)
+        self.assertEqual(self.arm.first_position, 1400)
+        self.assertEqual(self.arm.second_position, 2400)
+        self.assertEqual(self.arm.third_position, 1600)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
-        self.assertEqual(packets[-3][5:], [132, 3])
-        self.assertEqual(packets[-2][5:], [252, 8])
-        self.assertEqual(packets[-1][5:], [107, 8])
+        self.assertEqual(packets[-3][5:], [120, 5])
+        self.assertEqual(packets[-2][5:], [96, 9])
+        self.assertEqual(packets[-1][5:], [64, 6])
+
+    def test_move_down_respects_each_servo_range(self):
+        for _ in range(10):
+            self.arm.move_down(500)
+
+        self.assertEqual(self.arm.first_position, 900)
+        self.assertEqual(self.arm.second_position, 2300)
+        self.assertEqual(self.arm.third_position, 2155)
 
     def test_rotation_moves_the_rotate_servo(self):
         position = self.arm.rotate_right(500)
@@ -59,7 +73,6 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(packets[-3][4], 4)
         self.assertEqual(packets[-2][4], 5)
         self.assertEqual(packets[-1][4], 6)
-        self.assertFalse(self.arm.arm_is_down)
 
 
 if __name__ == "__main__":

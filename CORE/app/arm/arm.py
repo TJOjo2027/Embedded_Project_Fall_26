@@ -33,51 +33,81 @@ class Arm:
             servo_ids["claw"],
             bus,
             deviation=deviations.get("claw", 0),
+            min_pulse_width=500,
+            max_pulse_width=2500,
         )
         self.first_servo = Servo(
             servo_ids["first"],
             bus,
             deviation=deviations.get("first", 0),
+            # First joint range demonstrated by the precise servo test.
+            min_pulse_width=900,
+            max_pulse_width=1500,
         )
         self.second_servo = Servo(
             servo_ids["second"],
             bus,
             deviation=deviations.get("second", 0),
+            # Second joint range demonstrated by the precise servo test.
+            min_pulse_width=2300,
+            max_pulse_width=2500,
         )
         self.third_servo = Servo(
             servo_ids["third"],
             bus,
             deviation=deviations.get("third", 0),
+            # Third joint range demonstrated by the precise servo test.
+            min_pulse_width=1500,
+            max_pulse_width=2155,
         )
         self.rotate_servo = Servo(
             servo_ids["rotate"],
             bus,
             deviation=deviations.get("rotate", 0),
+            min_pulse_width=500,
+            max_pulse_width=2500,
         )
 
-        # Track the arm's known positions and claw state.
-        self.arm_is_down = False
+        # Track the current position of each moving arm part.
+        self.first_position = 1500
+        self.second_position = 2500
+        self.third_position = 1500
         self.rotate_position = 1500
         self.claw_open = False
         self.claw_open_pulse = 2500
         self.claw_closed_pulse = 500
 
     def move_up(self, use_time=1000):
-        """Reset the arm joints to the straight/rest orientation."""
-        # Servo 3 is straight up, servo 4 is at a 90-degree bend,
-        # and servo 5 is straight up in the precise servo script.
-        self.first_servo.set_position(1500, use_time)
-        self.second_servo.set_position(2500, use_time)
-        self.third_servo.set_position(1500, use_time)
-        self.arm_is_down = False
+        """Move all arm joints toward the raised position."""
+        # The three joints move in opposite pulse directions to raise the arm.
+        self.first_position = self.first_servo.set_position(
+            self.first_position + 100,
+            use_time,
+        )
+        self.second_position = self.second_servo.set_position(
+            self.second_position + 100,
+            use_time,
+        )
+        self.third_position = self.third_servo.set_position(
+            self.third_position - 100,
+            use_time,
+        )
 
     def move_down(self, use_time=1000):
-        """Move the three arm joints down to the block-grabbing orientation."""
-        # These exact pulses match the down-position sequence in precicseservo.py.
-        self.first_servo.set_position(900, use_time)
-        self.second_servo.set_position(2300, use_time)
-        self.third_servo.set_position(2155, use_time)
-        self.arm_is_down = True
+        """Move all arm joints toward the lowered position."""
+        # Reverse the up movement to lower the arm while staying in each range.
+        self.first_position = self.first_servo.set_position(
+            self.first_position - 100,
+            use_time,
+        )
+        self.second_position = self.second_servo.set_position(
+            self.second_position - 100,
+            use_time,
+        )
+        self.third_position = self.third_servo.set_position(
+            self.third_position + 100,
+            use_time,
+        )
 
     def rotate_left(self, use_time=1000):
         # Servo 6 handles rotation; decrease its pulse to rotate left.
@@ -113,10 +143,9 @@ class Arm:
             self.open_claw(use_time)
 
     def stop_all(self):
-        """Reset the arm joints and center the rotation servo."""
-        # Resetting to the rest orientation is safer than stopping mid-motion.
-        self.first_servo.set_position(1500, 0)
-        self.second_servo.set_position(2500, 0)
-        self.third_servo.set_position(1500, 0)
+        """Hold the arm joints and center the rotation servo."""
+        # Re-send current positions to stop ongoing coordinated arm movement.
+        self.first_servo.set_position(self.first_position, 0)
+        self.second_servo.set_position(self.second_position, 0)
+        self.third_servo.set_position(self.third_position, 0)
         self.rotate_position = self.rotate_servo.set_position(1500, 0)
-        self.arm_is_down = False

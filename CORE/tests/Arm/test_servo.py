@@ -20,6 +20,40 @@ class FakeBus:
 
 
 class ServoTests(unittest.TestCase):
+    def test_joint_servo_uses_its_own_position_range(self):
+        bus = FakeBus()
+        first_servo = Servo(3, bus, min_pulse_width=900, max_pulse_width=1500)
+
+        first_servo.set_position(500, 100)
+        first_servo.set_position(2500, 100)
+
+        self.assertEqual(bus.messages[0].packet[5:], [132, 3])
+        self.assertEqual(bus.messages[1].packet[5:], [220, 5])
+
+    def test_example_precise_servo_positions_are_sent(self):
+        bus = FakeBus()
+        positions = [
+            (3, 900),
+            (4, 2300),
+            (5, 2155),
+            (1, 2500),
+            (1, 500),
+        ]
+
+        for servo_id, pulse_width in positions:
+            servo = Servo(
+                servo_id,
+                bus,
+                min_pulse_width=500,
+                max_pulse_width=2500,
+            )
+            servo.set_position(pulse_width, 1000)
+
+        sent_ids = [message.packet[4] for message in bus.messages]
+        sent_pulses = [message.packet[5] + (message.packet[6] * 256) for message in bus.messages]
+        self.assertEqual(sent_ids, [3, 4, 5, 1, 1])
+        self.assertEqual(sent_pulses, [900, 2300, 2155, 2500, 500])
+
     def test_set_position_builds_masterpi_packet(self):
         bus = FakeBus()
         servo = Servo(4, bus)

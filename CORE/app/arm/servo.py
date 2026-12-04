@@ -9,21 +9,40 @@ class Servo:
     MIN_PULSE_WIDTH = 500
     MAX_PULSE_WIDTH = 2500
 
-    def __init__(self, servo_id, bus, i2c_address=I2C_ADDRESS, deviation=0):
+    def __init__(
+        self,
+        servo_id,
+        bus,
+        i2c_address=I2C_ADDRESS,
+        deviation=0,
+        min_pulse_width=MIN_PULSE_WIDTH,
+        max_pulse_width=MAX_PULSE_WIDTH,
+    ):
         if servo_id < 1 or servo_id > 6:
             raise ValueError("servo_id must be from 1 to 6")
+        if min_pulse_width < self.MIN_PULSE_WIDTH:
+            raise ValueError("min_pulse_width cannot be below 500")
+        if max_pulse_width > self.MAX_PULSE_WIDTH:
+            raise ValueError("max_pulse_width cannot be above 2500")
+        if min_pulse_width > max_pulse_width:
+            raise ValueError("min_pulse_width cannot be above max_pulse_width")
 
         # Store the physical servo number and I2C connection used by this servo.
         self.servo_id = servo_id
         self.bus = bus
         self.i2c_address = i2c_address
         self.deviation = deviation
+        self.min_pulse_width = min_pulse_width
+        self.max_pulse_width = max_pulse_width
 
     def set_position(self, pulse_width, use_time=1000):
         """Move this servo to a pulse width, applying its deviation first."""
         # Apply the trim for this servo before limiting the pulse to safe values.
         pulse_width = pulse_width + self.deviation
-        pulse_width = max(self.MIN_PULSE_WIDTH, min(self.MAX_PULSE_WIDTH, pulse_width))
+        pulse_width = max(
+            self.min_pulse_width,
+            min(self.max_pulse_width, pulse_width),
+        )
 
         # Reject movement times outside the MasterPi control protocol.
         if use_time < 0 or use_time > 30000:
