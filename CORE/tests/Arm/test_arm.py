@@ -1,3 +1,5 @@
+import sys
+import time
 import unittest
 
 from CORE.app.arm.arm import Arm
@@ -75,5 +77,44 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(packets[-1][4], 6)
 
 
+def run_robot_hardware_test():
+    """Exercise coordinated arm, rotation, and claw movements on the robot."""
+    from smbus2 import SMBus
+
+    # Keep the bus open for the test sequence, then close it even on failure.
+    with SMBus(1) as bus:
+        arm = Arm(bus=bus)
+
+        print("Moving arm down...")
+        arm.move_down()
+        time.sleep(2)
+
+        print("Moving arm up...")
+        arm.move_up()
+        time.sleep(2)
+
+        print("Rotating left...")
+        arm.rotate_left()
+        time.sleep(2)
+
+        print("Rotating right...")
+        arm.rotate_right()
+        time.sleep(2)
+
+        print("Opening and closing claw...")
+        arm.open_claw()
+        time.sleep(2)
+        arm.close_claw()
+        time.sleep(2)
+
+        print("Stopping arm movement...")
+        arm.stop_all()
+
+    print("Arm hardware test complete.")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--hardware":
+        run_robot_hardware_test()
+    else:
+        unittest.main()

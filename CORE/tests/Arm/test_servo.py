@@ -1,3 +1,5 @@
+import sys
+import time
 import unittest
 
 from CORE.app.arm.servo import Servo
@@ -92,5 +94,26 @@ class ServoTests(unittest.TestCase):
         self.assertEqual(len(bus.messages), 1)
 
 
+def run_robot_hardware_test():
+    """Open and close the physical claw connected as servo 1."""
+    from smbus2 import SMBus
+
+    with SMBus(1) as bus:
+        claw = Servo(1, bus)
+
+        print("Opening claw (2500 microseconds)...")
+        claw.set_position(2500)
+        time.sleep(2)
+
+        print("Closing claw (500 microseconds)...")
+        claw.set_position(500)
+        time.sleep(2)
+
+    print("Claw test complete.")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--hardware":
+        run_robot_hardware_test()
+    else:
+        unittest.main()
