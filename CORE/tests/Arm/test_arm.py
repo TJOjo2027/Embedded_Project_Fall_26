@@ -49,6 +49,9 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(packets[-3][5:], [120, 5])
         self.assertEqual(packets[-2][5:], [163, 9])
         self.assertEqual(packets[-1][5:], [73, 6])
+        self.assertEqual(packets[-3][2:4], [244, 1])
+        self.assertEqual(packets[-2][2:4], [232, 3])
+        self.assertEqual(packets[-1][2:4], [244, 1])
 
     def test_move_down_respects_each_servo_range(self):
         for _ in range(self.arm.ARM_MOVEMENT_STEPS):
@@ -109,12 +112,12 @@ def run_robot_hardware_test():
         print("Moving arm down along the coordinated path...")
         for _ in range(arm.ARM_MOVEMENT_STEPS):
             arm.move_down(use_time=500)
-            time.sleep(0.5)
+            time.sleep(1)
 
         print("Moving arm up along the same path...")
         for _ in range(arm.ARM_MOVEMENT_STEPS):
             arm.move_up(use_time=500)
-            time.sleep(0.5)
+            time.sleep(1)
 
         print("Rotating left...")
         arm.rotate_left()

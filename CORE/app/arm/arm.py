@@ -8,6 +8,7 @@ class Arm:
     ARM_UP_POSITIONS = (1500, 2500, 1500)
     ARM_DOWN_POSITIONS = (900, 2300, 2155)
     ARM_MOVEMENT_STEPS = 6
+    SERVO_4_TIME_MULTIPLIER = 2
 
     def __init__(self, bus=None, servo_ids=None, deviations=None):
         # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
@@ -103,7 +104,11 @@ class Arm:
         self.first_position, self.second_position, self.third_position = positions
 
         self.first_servo.set_position(self.first_position, use_time)
-        self.second_servo.set_position(self.second_position, use_time)
+        # Servo 4 moves through a short range, so give it twice as long per step.
+        self.second_servo.set_position(
+            self.second_position,
+            use_time * self.SERVO_4_TIME_MULTIPLIER,
+        )
         self.third_servo.set_position(self.third_position, use_time)
 
     def rotate_left(self, use_time=1000):
