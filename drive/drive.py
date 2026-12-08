@@ -1,9 +1,16 @@
 from smbus2 import SMBus, i2c_msg
 
-__i2c_addr = 0x7A
-__i2c = 1
 
-bus = SMBus(I2C_BUS)
+I2C_ADDR = 0x7A
+I2C_BUS = 20
+bus = None
+
+
+def get_bus():
+    global bus
+    if bus is None:
+        bus = SMBus(I2C_BUS)
+    return bus
 
 
 class motor:
