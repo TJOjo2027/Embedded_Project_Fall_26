@@ -1,16 +1,9 @@
 from smbus2 import SMBus, i2c_msg
 
+__i2c_addr = 0x7A
+__i2c = 1
 
-I2C_ADDR = 0x7A
-I2C_BUS = 20
-bus = None
-
-
-def get_bus():
-    global bus
-    if bus is None:
-        bus = SMBus(I2C_BUS)
-    return bus
+bus = SMBus(I2C_BUS)
 
 
 class motor:
@@ -102,8 +95,19 @@ class car:
     # BL: backward
     # BR: forward
     ##
+    ## Clockwise
+    # FL: backward
+    # FR: forward
+    # BL: forward
+    # BR: backward
+    ##
+    ## Counterclockwise
+    # FL: forward
+    # FR: backward
+    # BL: backward
+    # BR: forward
+    ##
 
-    
     ### Initialize the car with a name, direction, and speed
     # name - The name of the car
     # direction - The direction the car is moving (forward, backward, left, right, cw, ccw)
@@ -154,10 +158,42 @@ class car:
             self.bl_motor.setSpeed(abs(speed))
             self.br_motor.setSpeed(abs(speed))
 
-    #def rotate(self):
-    #    if self.direction == "cw":
-    #        print(f"{self.name} is rotating clockwise.")
-    #    elif self.direction == "ccw":
-    #        print(f"{self.name} is rotating counterclockwise.")
-    #    else:
-    #        print(f"{self.name} is not rotating in a valid direction.")
+    def rotate(self, direction, speed):
+        self.direction = direction
+        self.speed = speed
+
+        if direction == "cw":
+            self.fl_motor.setSpeed(abs(speed))
+            self.fr_motor.setSpeed(-abs(speed))
+            self.bl_motor.setSpeed(abs(speed))
+            self.br_motor.setSpeed(-abs(speed))
+        else:
+            self.fl_motor.setSpeed(-abs(speed))
+            self.fr_motor.setSpeed(abs(speed))
+            self.bl_motor.setSpeed(-abs(speed))
+            self.br_motor.setSpeed(abs(speed))
+
+    def diagonalMove(self, direction, speed):
+        self.direction = direction
+        self.speed = speed
+
+        if direction == "forward_left":
+            self.fl_motor.setSpeed(0)
+            self.fr_motor.setSpeed(abs(speed))
+            self.bl_motor.setSpeed(abs(speed))
+            self.br_motor.setSpeed(0)
+        elif direction == "forward_right":
+            self.fl_motor.setSpeed(abs(speed))
+            self.fr_motor.setSpeed(0)
+            self.bl_motor.setSpeed(0)
+            self.br_motor.setSpeed(abs(speed))
+        elif direction == "backward_left":
+            self.fl_motor.setSpeed(-abs(speed))
+            self.fr_motor.setSpeed(0)
+            self.bl_motor.setSpeed(0)
+            self.br_motor.setSpeed(-abs(speed))
+        else:
+            self.fl_motor.setSpeed(0)
+            self.fr_motor.setSpeed(-abs(speed))
+            self.bl_motor.setSpeed(-abs(speed))
+            self.br_motor.setSpeed(0)
