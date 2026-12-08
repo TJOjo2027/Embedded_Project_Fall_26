@@ -14,8 +14,8 @@ class CameraSubsystem:
         self,
         robot_id,
         port=5000,
-        resolution=(320, 240),
-        jpeg_quality=50,
+        resolution=(640, 480),
+        jpeg_quality=70,
         host_ip="0.0.0.0",
         stream_endpoint="/video_feed",
     ):
@@ -26,7 +26,7 @@ class CameraSubsystem:
         self.host_ip = host_ip
         self.port = port
         self.stream_endpoint = stream_endpoint
-        self.detect_blocks = True
+        self.detect_blocks = False
 
         self.hsv_ranges = {
             "red": (

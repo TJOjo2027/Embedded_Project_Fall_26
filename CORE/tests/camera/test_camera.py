@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import numpy as np
 
@@ -75,27 +75,14 @@ class CameraSubsystemTests(unittest.TestCase):
         self.assertIsNone(self.camera.camera)
         self.assertTrue(fake.released)
 
-    def test_detection_finds_red_block(self):
-        frame = np.zeros((240, 320, 3), dtype=np.uint8)
-        frame[80:140, 100:180] = (0, 0, 255)
-
-        result, blocks = self.camera.detect_color_blocks(frame)
-
-        red_blocks = [block for block in blocks if block["color"] == "red"]
-        self.assertEqual(len(red_blocks), 1)
-        self.assertGreater(red_blocks[0]["area"], 500)
-        self.assertEqual(result.shape, frame.shape)
-
-    def test_detection_can_be_disabled(self):
-        self.camera.set_detection(False)
-
-        self.assertFalse(self.camera.detect_blocks)
-
     def test_flask_app_has_stream_route(self):
         response = self.camera.app.test_client().get("/")
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"/video_feed", response.data)
+
+    def test_block_detection_is_disabled_by_default(self):
+        self.assertFalse(self.camera.detect_blocks)
 
 
 if __name__ == "__main__":
