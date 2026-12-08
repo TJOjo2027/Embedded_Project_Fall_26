@@ -4,6 +4,11 @@ from .servo import Servo
 class Arm:
     """High-level control for the robot arm and claw."""
 
+    # The precise servo test provides the two ends of the arm's curved path.
+    ARM_UP_POSITIONS = (1500, 2500, 1500)
+    ARM_DOWN_POSITIONS = (900, 2300, 2155)
+    ARM_MOVEMENT_STEPS = 6
+
     def __init__(self, bus=None, servo_ids=None, deviations=None):
         # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
         if bus is None:
@@ -68,46 +73,38 @@ class Arm:
             max_pulse_width=2500,
         )
 
-        # Track the current position of each moving arm part.
-        self.first_position = 1500
-        self.second_position = 2500
-        self.third_position = 1500
+        # Track progress along the coordinated path between the two arm poses.
+        self.arm_step = 0
+        self.first_position, self.second_position, self.third_position = (
+            self.ARM_UP_POSITIONS
+        )
         self.rotate_position = 1500
         self.claw_open = False
         self.claw_open_pulse = 2500
         self.claw_closed_pulse = 500
 
     def move_up(self, use_time=1000):
-        """Move all arm joints toward the raised position."""
-        # The three joints move in opposite pulse directions to raise the arm.
-        self.first_position = self.first_servo.set_position(
-            self.first_position + 100,
-            use_time,
-        )
-        self.second_position = self.second_servo.set_position(
-            self.second_position + 100,
-            use_time,
-        )
-        self.third_position = self.third_servo.set_position(
-            self.third_position - 100,
-            use_time,
-        )
+        """Move one step toward the raised end of the coordinated arm path."""
+        self.arm_step = max(0, self.arm_step - 1)
+        self._move_joints_along_path(use_time)
 
     def move_down(self, use_time=1000):
-        """Move all arm joints toward the lowered position."""
-        # Reverse the up movement to lower the arm while staying in each range.
-        self.first_position = self.first_servo.set_position(
-            self.first_position - 100,
-            use_time,
+        """Move one step toward the lowered end of the coordinated arm path."""
+        self.arm_step = min(self.ARM_MOVEMENT_STEPS, self.arm_step + 1)
+        self._move_joints_along_path(use_time)
+
+    def _move_joints_along_path(self, use_time):
+        # Interpolate all joints together so each command follows the same arc.
+        progress = self.arm_step / self.ARM_MOVEMENT_STEPS
+        positions = tuple(
+            round(up + (down - up) * progress)
+            for up, down in zip(self.ARM_UP_POSITIONS, self.ARM_DOWN_POSITIONS)
         )
-        self.second_position = self.second_servo.set_position(
-            self.second_position - 100,
-            use_time,
-        )
-        self.third_position = self.third_servo.set_position(
-            self.third_position + 100,
-            use_time,
-        )
+        self.first_position, self.second_position, self.third_position = positions
+
+        self.first_servo.set_position(self.first_position, use_time)
+        self.second_servo.set_position(self.second_position, use_time)
+        self.third_servo.set_position(self.third_position, use_time)
 
     def rotate_left(self, use_time=1000):
         # Servo 6 handles rotation; decrease its pulse to rotate left.
@@ -144,7 +141,7 @@ class Arm:
 
     def stop_all(self):
         """Hold the arm joints and center the rotation servo."""
-        # Re-send current positions to stop ongoing coordinated arm movement.
+        # Re-send the current point on the path to stop ongoing movement.
         self.first_servo.set_position(self.first_position, 0)
         self.second_servo.set_position(self.second_position, 0)
         self.third_servo.set_position(self.third_position, 0)

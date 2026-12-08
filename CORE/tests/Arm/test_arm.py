@@ -19,40 +19,61 @@ class ArmTests(unittest.TestCase):
         self.arm = Arm(bus=self.bus)
 
     def test_move_up_changes_position(self):
+        for _ in range(self.arm.ARM_MOVEMENT_STEPS):
+            self.arm.move_down(500)
+        self.bus.messages.clear()
+
         self.arm.move_up(500)
 
         packets = [message.packet for message in self.bus.messages]
-        self.assertEqual(self.arm.first_position, 1500)
-        self.assertEqual(self.arm.second_position, 2500)
-        self.assertEqual(self.arm.third_position, 1500)
+        self.assertEqual(self.arm.first_position, 1000)
+        self.assertEqual(self.arm.second_position, 2333)
+        self.assertEqual(self.arm.third_position, 2046)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
-        self.assertEqual(packets[-3][5:], [220, 5])
-        self.assertEqual(packets[-2][5:], [196, 9])
-        self.assertEqual(packets[-1][5:], [220, 5])
+        self.assertEqual(packets[-3][5:], [232, 3])
+        self.assertEqual(packets[-2][5:], [29, 9])
+        self.assertEqual(packets[-1][5:], [254, 7])
 
     def test_move_down_changes_position(self):
         self.arm.move_down(500)
 
         packets = [message.packet for message in self.bus.messages]
         self.assertEqual(self.arm.first_position, 1400)
-        self.assertEqual(self.arm.second_position, 2400)
-        self.assertEqual(self.arm.third_position, 1600)
+        self.assertEqual(self.arm.second_position, 2467)
+        self.assertEqual(self.arm.third_position, 1609)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
         self.assertEqual(packets[-3][5:], [120, 5])
-        self.assertEqual(packets[-2][5:], [96, 9])
-        self.assertEqual(packets[-1][5:], [64, 6])
+        self.assertEqual(packets[-2][5:], [163, 9])
+        self.assertEqual(packets[-1][5:], [73, 6])
 
     def test_move_down_respects_each_servo_range(self):
-        for _ in range(10):
+        for _ in range(self.arm.ARM_MOVEMENT_STEPS):
             self.arm.move_down(500)
 
         self.assertEqual(self.arm.first_position, 900)
         self.assertEqual(self.arm.second_position, 2300)
         self.assertEqual(self.arm.third_position, 2155)
+        self.assertEqual(self.arm.arm_step, self.arm.ARM_MOVEMENT_STEPS)
+
+    def test_move_up_and_down_follow_same_path(self):
+        for _ in range(self.arm.ARM_MOVEMENT_STEPS):
+            self.arm.move_down(500)
+        for _ in range(self.arm.ARM_MOVEMENT_STEPS):
+            self.arm.move_up(500)
+
+        self.assertEqual(self.arm.arm_step, 0)
+        self.assertEqual(
+            (
+                self.arm.first_position,
+                self.arm.second_position,
+                self.arm.third_position,
+            ),
+            self.arm.ARM_UP_POSITIONS,
+        )
 
     def test_rotation_moves_the_rotate_servo(self):
         position = self.arm.rotate_right(500)
@@ -85,13 +106,15 @@ def run_robot_hardware_test():
     with SMBus(1) as bus:
         arm = Arm(bus=bus)
 
-        print("Moving arm down...")
-        arm.move_down()
-        time.sleep(2)
+        print("Moving arm down along the coordinated path...")
+        for _ in range(arm.ARM_MOVEMENT_STEPS):
+            arm.move_down(use_time=500)
+            time.sleep(0.5)
 
-        print("Moving arm up...")
-        arm.move_up()
-        time.sleep(2)
+        print("Moving arm up along the same path...")
+        for _ in range(arm.ARM_MOVEMENT_STEPS):
+            arm.move_up(use_time=500)
+            time.sleep(0.5)
 
         print("Rotating left...")
         arm.rotate_left()
