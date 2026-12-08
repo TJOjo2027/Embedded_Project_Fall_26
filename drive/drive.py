@@ -39,7 +39,7 @@ class motor:
     def setSpeed(self, speed):
         encoded_speed = speed.to_bytes(1, "little", signed=True)[0]
         msg = i2c_msg.write(I2C_ADDR, [self.register, encoded_speed])
-        get_bus().i2c_rdwr(msg)
+        bus.i2c_rdwr(msg)
         self.speed = speed
 
     ### Set the speed of the motor to 0
