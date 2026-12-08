@@ -52,9 +52,6 @@ class CameraSubsystem:
         self.jpeg_quality = int(jpeg_quality)
         self.host_ip = host_ip
         self.stream_endpoint = stream_endpoint
-<<<<<<< HEAD
-        self.detect_blocks = False
-=======
         self.camera_index = camera_index
         self.fps = fps
         self.min_block_area = min_block_area
@@ -62,7 +59,6 @@ class CameraSubsystem:
         self.route_probe_ip = route_probe_ip
         self.detect_blocks = True
         self.hsv_ranges = dict(DEFAULT_HSV_RANGES)
->>>>>>> fca5865530122cbaee35ee18dee3b902a191f87e
 
         self.camera = None
         self.running = False

@@ -2,10 +2,7 @@ import json
 import threading
 import time
 import unittest
-<<<<<<< HEAD
-=======
 import urllib.request
->>>>>>> fca5865530122cbaee35ee18dee3b902a191f87e
 from unittest.mock import patch
 
 import cv2
@@ -162,8 +159,6 @@ class CameraSubsystemTests(unittest.TestCase):
         self.assertLess(fake.reads, 30)
         self.assertIsNone(self.camera.get_jpeg())
 
-<<<<<<< HEAD
-=======
     def test_detection_finds_red_block(self):
         frame = frame_with_block((0, 0, 255))
         result, blocks = self.camera.detect_color_blocks(frame)
@@ -249,16 +244,11 @@ class CameraSubsystemTests(unittest.TestCase):
                                cv2.IMREAD_COLOR)
         self.assertEqual(decoded.shape, (240, 320, 3))
 
->>>>>>> fca5865530122cbaee35ee18dee3b902a191f87e
     def test_flask_app_has_stream_route(self):
         response = self.camera.app.test_client().get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"/video_feed", response.data)
 
-<<<<<<< HEAD
-    def test_block_detection_is_disabled_by_default(self):
-        self.assertFalse(self.camera.detect_blocks)
-=======
     def test_snapshot_unavailable_before_first_frame(self):
         response = self.camera.app.test_client().get("/snapshot.jpg")
         self.assertEqual(response.status_code, 503)
@@ -313,8 +303,3 @@ class CameraSubsystemTests(unittest.TestCase):
         self.camera.stop()
         with self.assertRaises(StopIteration):
             next(generator)
->>>>>>> fca5865530122cbaee35ee18dee3b902a191f87e
-
-
-if __name__ == "__main__":
-    unittest.main()
