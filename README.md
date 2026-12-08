@@ -54,7 +54,8 @@ The virtual environment prompt should begin with `(hiwonder_env)`.
 
 ## Install packages in the virtual environment
 
-Install the two station dependencies inside `hiwonder_env`, not with `sudo`:
+Install the two station dependencies inside the active environment (`operator_env` or
+`hiwonder_env`) and do not use `sudo`:
 
 ```bash
 python -m pip install --upgrade pip
@@ -101,28 +102,66 @@ mosquitto_pub -h broker.emqx.io -t 'Italian_Sando/observer/message' \
 The unit tests use a `FakeMqtt`; they do not need the broker or a second terminal:
 
 ```bash
-cd /home/pi/Documents/Embedded_Project_Fall_26
-source hiwonder_env/bin/activate
+cd ~/Embedded_Project_Fall_26
+source operator_env/bin/activate
 python -m unittest -v CORE/tests/app/test_remote_observer.py
 ```
 
-## Run the station
+If you are using `hiwonder_env` instead, substitute:
 
-The real station entry point is:
+```bash
+source hiwonder_env/bin/activate
+```
+
+## Set up the Remote Operator Pi
+
+The station runs on a separate Raspberry Pi or laptop. It does not need the Hiwonder SDK,
+robot camera package, or an existing `hiwonder_env`. Clone or copy this repository onto the
+station, open a terminal in the project root, and create a normal Python environment:
+
+```bash
+cd ~/Embedded_Project_Fall_26
+python3 -m venv operator_env
+source operator_env/bin/activate
+```
+
+The prompt should begin with `(operator_env)`. If the repository is elsewhere, use that
+absolute project path instead.
+
+On this development Pi, you may instead activate the existing environment:
 
 ```bash
 cd /home/pi/Documents/Embedded_Project_Fall_26
 source hiwonder_env/bin/activate
+```
+
+The environment name is not important; either environment only needs Flask and paho-mqtt.
+
+## Run the station
+
+From the project root, activate the station environment and start the entry point:
+
+```bash
+cd ~/Embedded_Project_Fall_26
+source operator_env/bin/activate
 python CORE/app/remote_operator.py
 ```
 
-Open the page from a laptop or browser on the same network:
+If your browser device is a separate computer or phone, find the operator Pi's IP address:
 
-```text
-http://<station-pi-ip>:5000
+```bash
+hostname -I
 ```
 
-The station currently uses `broker.emqx.io:1883` and `0.0.0.0:5000` from `CORE/app/config.py`.
+Open the page from any device on the same network:
+
+```text
+http://<operator-pi-ip>:5000
+```
+
+The station currently uses `broker.emqx.io:1883` and listens on `0.0.0.0:5000` in
+`CORE/app/config.py`. Do not change `WEB_HOST` to `localhost` because that would prevent
+other devices on the network from reaching the page.
 
 The real entry point requires `CORE/app/mqtt_client.py`. Until that teammate module is merged,
 use unit tests or a temporary preview server for local UI testing. The Flask preview must not
