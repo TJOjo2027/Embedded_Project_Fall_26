@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Italian Sando Remote Operator Station</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="station">
+        <header class="station-header">
+            <div>
+                <p class="station-kicker">Italian Sando</p>
+                <h1>Remote Operator Station</h1>
+            </div>
+            <div id="connection-status" class="status">Selected Robot: 1</div>
+        </header>
+
+        <section class="operator-grid">
+            <div class="camera-panel">
+                <img id="cam" alt="Selected robot camera feed" hidden>
+                <div id="no-signal" class="camera-placeholder">
+                    <span>Camera feed unavailable</span>
+                </div>
+            </div>
+
+            <aside class="control-panel">
+                <section>
+                    <h2>Robot State</h2>
+                    <dl>
+                        <dt>Speed</dt>
+                        <dd id="speed">3</dd>
+                        <dt>Claw</dt>
+                        <dd id="claw-state">Closed</dd>
+                        <dt>Buzzer</dt>
+                        <dd id="buzzer-state">Off</dd>
+                        <dt>Held Keys</dt>
+                        <dd id="held-keys">None</dd>
+                    </dl>
+                </section>
+
+                <section>
+                    <h2>Field Messages</h2>
+                    <div id="messages" aria-live="polite"></div>
+                </section>
+            </aside>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
