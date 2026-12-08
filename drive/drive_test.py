@@ -2,6 +2,7 @@ import time
 
 import drive
 
+robot = drive.car("test_car")
 
 robot.yMove("forward", 50)
 time.sleep(2)
