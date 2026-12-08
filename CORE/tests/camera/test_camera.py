@@ -12,7 +12,6 @@ from CORE.subsystems.camera.camera import CameraSubsystem
 
 VIDEO_CAPTURE = "CORE.subsystems.camera.camera.cv2.VideoCapture"
 
-
 class FakeCamera:
     """Stands in for cv2.VideoCapture."""
 
