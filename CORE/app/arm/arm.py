@@ -1,3 +1,5 @@
+import time
+
 from .servo import Servo
 
 
@@ -9,6 +11,8 @@ class Arm:
     ARM_DOWN_POSITIONS = (900, 2300, 2155)
     ARM_MOVEMENT_STEPS = 6
     SERVO_4_TIME_MULTIPLIER = 2
+    ROTATION_START_POSITION = 1500
+    ROTATION_STEP = 500
 
     def __init__(self, bus=None, servo_ids=None, deviations=None):
         # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
@@ -79,7 +83,7 @@ class Arm:
         self.first_position, self.second_position, self.third_position = (
             self.ARM_UP_POSITIONS
         )
-        self.rotate_position = 1500
+        self.rotate_position = self.ROTATION_START_POSITION
         self.claw_open = False
         self.claw_open_pulse = 2500
         self.claw_closed_pulse = 500
@@ -112,17 +116,17 @@ class Arm:
         self.third_servo.set_position(self.third_position, use_time)
 
     def rotate_left(self, use_time=1000):
-        # Servo 6 handles rotation; decrease its pulse to rotate left.
+        # Servo 6 handles rotation; each call moves by a larger 500-microsecond step.
         self.rotate_position = self.rotate_servo.set_position(
-            self.rotate_position - 100,
+            self.rotate_position - self.ROTATION_STEP,
             use_time,
         )
         return self.rotate_position
 
     def rotate_right(self, use_time=1000):
-        # Servo 6 handles rotation; increase its pulse to rotate right.
+        # The Servo class clamps the target to its configured 500-2500 range.
         self.rotate_position = self.rotate_servo.set_position(
-            self.rotate_position + 100,
+            self.rotate_position + self.ROTATION_STEP,
             use_time,
         )
         return self.rotate_position
@@ -145,9 +149,32 @@ class Arm:
             self.open_claw(use_time)
 
     def stop_all(self):
-        """Hold the arm joints and center the rotation servo."""
-        # Re-send the current point on the path to stop ongoing movement.
+        """Stop the arm and rotation servos at their current positions."""
+        # A zero-duration command holds each servo at its current target.
         self.first_servo.set_position(self.first_position, 0)
         self.second_servo.set_position(self.second_position, 0)
         self.third_servo.set_position(self.third_position, 0)
-        self.rotate_position = self.rotate_servo.set_position(1500, 0)
+        self.rotate_servo.set_position(self.rotate_position, 0)
+
+    def return_to_start(self, use_time=1000):
+        """Move the arm joints and rotation back to their starting positions."""
+        # Retrace the coordinated joint path, waiting for each step to finish.
+        if self.arm_step == 0:
+            # At startup the software assumes the start pose, so command it explicitly.
+            self._move_joints_along_path(use_time)
+            time.sleep(
+                use_time * self.SERVO_4_TIME_MULTIPLIER / 1000
+            )
+
+        while self.arm_step > 0:
+            self.move_up(use_time)
+            time.sleep(
+                use_time * self.SERVO_4_TIME_MULTIPLIER / 1000
+            )
+
+        # Return rotation to its start independently; leave the claw unchanged.
+        self.rotate_position = self.rotate_servo.set_position(
+            self.ROTATION_START_POSITION,
+            use_time,
+        )
+        time.sleep(use_time / 1000)
