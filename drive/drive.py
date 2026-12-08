@@ -107,6 +107,7 @@ class car:
     # BR: forward
     ##
 
+
     ### Initialize the car with a name, direction, and speed
     # name - The name of the car
     # direction - The direction the car is moving (forward, backward, left, right, cw, ccw)
@@ -162,14 +163,14 @@ class car:
         self.speed = speed
 
         if direction == "cw":
-            self.fl_motor.setSpeed(abs(speed))
-            self.fr_motor.setSpeed(-abs(speed))
-            self.bl_motor.setSpeed(abs(speed))
-            self.br_motor.setSpeed(-abs(speed))
+            self.fl_motor.setSpeed(-abs(speed)) #f
+            self.fr_motor.setSpeed(-abs(speed)) #b
+            self.bl_motor.setSpeed(-abs(speed)) #f
+            self.br_motor.setSpeed(-abs(speed)) #b
         else:
-            self.fl_motor.setSpeed(-abs(speed))
+            self.fl_motor.setSpeed(abs(speed))
             self.fr_motor.setSpeed(abs(speed))
-            self.bl_motor.setSpeed(-abs(speed))
+            self.bl_motor.setSpeed(abs(speed))
             self.br_motor.setSpeed(abs(speed))
 
     def diagonalMove(self, direction, speed):
@@ -179,20 +180,20 @@ class car:
         if direction == "forward_left":
             self.fl_motor.setSpeed(0)
             self.fr_motor.setSpeed(abs(speed))
-            self.bl_motor.setSpeed(abs(speed))
+            self.bl_motor.setSpeed(-abs(speed))
             self.br_motor.setSpeed(0)
         elif direction == "forward_right":
-            self.fl_motor.setSpeed(abs(speed))
+            self.fl_motor.setSpeed(-abs(speed))
             self.fr_motor.setSpeed(0)
             self.bl_motor.setSpeed(0)
             self.br_motor.setSpeed(abs(speed))
         elif direction == "backward_left":
-            self.fl_motor.setSpeed(-abs(speed))
+            self.fl_motor.setSpeed(abs(speed))
             self.fr_motor.setSpeed(0)
             self.bl_motor.setSpeed(0)
             self.br_motor.setSpeed(-abs(speed))
         else:
             self.fl_motor.setSpeed(0)
             self.fr_motor.setSpeed(-abs(speed))
-            self.bl_motor.setSpeed(-abs(speed))
+            self.bl_motor.setSpeed(abs(speed))
             self.br_motor.setSpeed(0)
