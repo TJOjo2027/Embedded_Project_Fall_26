@@ -14,13 +14,13 @@ if __name__ == "__main__":
         port=5000,
         resolution=(640, 480),
         jpeg_quality=70,
-        host_ip="192.168.6.157",
+        host_ip="192.168.6.168",
     )
 
     print("Starting robot 1 camera...")
     camera.start()
-    print("Open:", "http://192.168.6.157:5000")
-    print("Direct stream:", "http://192.168.6.157:5000/video_feed")
+    print("Open:", "http://192.168.6.168:5000")
+    print("Direct stream:", "http://192.168.6.168:5000/video_feed")
 
     try:
         threading.Event().wait()
