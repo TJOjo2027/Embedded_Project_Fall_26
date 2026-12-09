@@ -1,59 +1,49 @@
-"""Field Observer MQTT interface for sending text commands to the Remote Operator.
+"""Field Observer MQTT interface for the Remote Operator."""
 
-This module intentionally uses one MQTT client connection.  The payload text
-selects whether Robot 1 or Robot 2 is the target.
-"""
+import json
 
-import threading
-
-from CORE.app.mqtt_client import MQTTClient
+try:
+    import config
+    from mqtt_client import MqttClient
+except ModuleNotFoundError:
+    from CORE.app import config
+    from CORE.app.mqtt_client import MqttClient
 
 
 class FieldObserver:
-    """Send text commands to the Remote Operator and receive acknowledgements."""
+    """Send JSON text messages and receive Remote Operator read receipts."""
 
-    # TODO: MODIFY TOPIC NAMES HERE
-    # Replace these placeholder names with the exact MQTT ICD topic names later.
-    SEND_TOPIC = "field_observer/to_remote_operator"
-    ACKNOWLEDGE_TOPIC = "remote_operator/acknowledge"
-
-    def __init__(
-        self,
-        broker_host,
-        broker_port=1883,
-        client_id="field-observer",
-    ):
-        self.broker_host = broker_host
-        self.broker_port = broker_port
-        self.connected = threading.Event()
+    def __init__(self, broker_host=None, broker_port=None, client_id="field-observer"):
+        self.broker_host = broker_host or config.BROKER
+        self.broker_port = broker_port or config.PORT
         self.last_acknowledge = None
+        self._next_msg_id = 1
 
-        # Reuse the common MQTT connection implementation so connection behavior
-        # is tested and maintained in one place.
-        self.mqtt = MQTTClient(
-            broker_host=broker_host,
-            broker_port=broker_port,
+        self.mqtt = MqttClient(
+            broker=self.broker_host,
+            port=self.broker_port,
+            keepalive=config.KEEPALIVE,
             client_id=client_id,
         )
-        self.mqtt.SEND_TOPIC = self.SEND_TOPIC
-        self.mqtt.ACKNOWLEDGE_TOPIC = self.ACKNOWLEDGE_TOPIC
+        self.mqtt.subscribe(config.topic("ack"), self._on_acknowledge)
+
+    def _on_acknowledge(self, topic, payload):
+        """Store the Remote Operator read receipt for terminal display."""
+        try:
+            self.last_acknowledge = json.loads(payload)
+        except (json.JSONDecodeError, TypeError):
+            self.last_acknowledge = payload
 
     def connect(self, timeout=10):
-        """Connect to the broker through the reusable MQTT client."""
-        connected = self.mqtt.connect(timeout=timeout)
-        self.connected.set()
-        return connected
+        """Connect to the configured MQTT broker."""
+        return self.mqtt.connect(timeout=timeout)
 
     def disconnect(self):
-        """Disconnect cleanly through the reusable MQTT client."""
+        """Disconnect from the configured MQTT broker."""
         self.mqtt.disconnect()
-        self.connected.clear()
 
     def send_text(self, robot_number, text):
-        """Send text for Robot 1 or Robot 2.
-
-        The temporary payload format is: ``ROBOT_<number>:<text>``.
-        """
+        """Send a JSON text message using the Remote Operator observer topic."""
         if robot_number not in (1, 2):
             raise ValueError("robot_number must be 1 or 2")
         if not isinstance(text, str):
@@ -61,33 +51,39 @@ class FieldObserver:
         if not text.strip():
             raise ValueError("text cannot be empty")
 
-        payload = f"ROBOT_{robot_number}:{text.strip()}"
+        payload = {
+            config.KEY_SENDER: "Field Observer",
+            config.KEY_TEXT: f"ROBOT_{robot_number}:{text.strip()}",
+            config.KEY_MSG_ID: self._next_msg_id,
+        }
+        self._next_msg_id += 1
 
-        # TODO: MODIFY TOPIC NAMES HERE
-        # Replace SEND_TOPIC when the MQTT ICD topic name is available.
-        return self.mqtt.publish_text(payload, topic=self.SEND_TOPIC)
+        return self.mqtt.publish(
+            config.topic("observer"),
+            payload,
+            qos=config.QOS_COMMAND,
+        )
 
     def get_acknowledge(self):
         """Return the latest acknowledgement received from the Remote Operator."""
-        acknowledgement = self.mqtt.get_last_message()
-        self.last_acknowledge = acknowledgement
         return self.last_acknowledge
 
 
 def main():
-    """Simple interactive entry point for manually testing MQTT text sending."""
-    # The public EMQX broker is used for development testing; broker_host remains
-    # configurable so the project can switch brokers without changing MQTT logic.
-    broker_host = input("MQTT broker hostname [broker.emqx.io]: ").strip()
-    broker_host = broker_host or "broker.emqx.io"
+    """Interactive terminal entry point for the Field Observer."""
+    broker_host = input(
+        f"MQTT broker hostname [{config.BROKER}]: "
+    ).strip() or config.BROKER
 
-    broker_port_text = input("MQTT broker port [1883]: ").strip()
-    broker_port = int(broker_port_text or "1883")
+    broker_port_text = input(
+        f"MQTT broker port [{config.PORT}]: "
+    ).strip()
+    broker_port = int(broker_port_text or config.PORT)
 
     observer = FieldObserver(broker_host=broker_host, broker_port=broker_port)
 
     try:
-        observer.connect()
+        observer.connect(timeout=15)
         print("Connected to MQTT broker")
 
         while True:
