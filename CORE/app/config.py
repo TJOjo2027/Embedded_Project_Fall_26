@@ -112,3 +112,4 @@ KEYMAP = {
     "Digit2":     (None,     "select",     "select", 2),
     "Escape":     (None,     "stop_all",   "stop",   0),
 }
+}

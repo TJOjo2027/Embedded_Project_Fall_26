@@ -142,3 +142,4 @@ function setCameraUrlAfterRetry(selectedRobot) {
         camera.src = CAMERA_URLS[selectedRobot];
     }
 }
+}

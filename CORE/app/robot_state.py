@@ -9,3 +9,4 @@ class RobotState:
     claw_open: bool = False
     buzzer_on: bool = False
     held_keys: set[str] = field(default_factory=set)
+    held_keys: set[str] = field(default_factory=set)
