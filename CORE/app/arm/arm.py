@@ -1,0 +1,180 @@
+import time
+
+from .servo import Servo
+
+
+class Arm:
+    """High-level control for the robot arm and claw."""
+
+    # The precise servo test provides the two ends of the arm's curved path.
+    ARM_UP_POSITIONS = (1500, 2500, 1500)
+    ARM_DOWN_POSITIONS = (900, 2300, 2155)
+    ARM_MOVEMENT_STEPS = 6
+    SERVO_4_TIME_MULTIPLIER = 2
+    ROTATION_START_POSITION = 1500
+    ROTATION_STEP = 500
+
+    def __init__(self, bus=None, servo_ids=None, deviations=None):
+        # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
+        if bus is None:
+            try:
+                from smbus2 import SMBus
+            except ImportError as error:
+                raise RuntimeError("smbus2 is required to control the arm") from error
+            bus = SMBus(1)
+
+        # Match the physical servo IDs used in the precise servo orientation test.
+        if servo_ids is None:
+            servo_ids = {
+                "claw": 1,
+                "first": 3,
+                "second": 4,
+                "third": 5,
+                "rotate": 6,
+            }
+
+        if deviations is None:
+            deviations = {}
+
+        # Keep the bus and each servo object separate for simple unit testing.
+        self.bus = bus
+        self.servo_ids = servo_ids
+        self.claw_servo = Servo(
+            servo_ids["claw"],
+            bus,
+            deviation=deviations.get("claw", 0),
+            min_pulse_width=500,
+            max_pulse_width=2500,
+        )
+        self.first_servo = Servo(
+            servo_ids["first"],
+            bus,
+            deviation=deviations.get("first", 0),
+            # First joint range demonstrated by the precise servo test.
+            min_pulse_width=900,
+            max_pulse_width=1500,
+        )
+        self.second_servo = Servo(
+            servo_ids["second"],
+            bus,
+            deviation=deviations.get("second", 0),
+            # Second joint range demonstrated by the precise servo test.
+            min_pulse_width=2300,
+            max_pulse_width=2500,
+        )
+        self.third_servo = Servo(
+            servo_ids["third"],
+            bus,
+            deviation=deviations.get("third", 0),
+            # Third joint range demonstrated by the precise servo test.
+            min_pulse_width=1500,
+            max_pulse_width=2155,
+        )
+        self.rotate_servo = Servo(
+            servo_ids["rotate"],
+            bus,
+            deviation=deviations.get("rotate", 0),
+            min_pulse_width=500,
+            max_pulse_width=2500,
+        )
+
+        # Track progress along the coordinated path between the two arm poses.
+        self.arm_step = 0
+        self.first_position, self.second_position, self.third_position = (
+            self.ARM_UP_POSITIONS
+        )
+        self.rotate_position = self.ROTATION_START_POSITION
+        self.claw_open = False
+        self.claw_open_pulse = 2500
+        self.claw_closed_pulse = 500
+
+    def move_up(self, use_time=1000):
+        """Move one step toward the raised end of the coordinated arm path."""
+        self.arm_step = max(0, self.arm_step - 1)
+        self._move_joints_along_path(use_time)
+
+    def move_down(self, use_time=1000):
+        """Move one step toward the lowered end of the coordinated arm path."""
+        self.arm_step = min(self.ARM_MOVEMENT_STEPS, self.arm_step + 1)
+        self._move_joints_along_path(use_time)
+
+    def _move_joints_along_path(self, use_time):
+        # Interpolate all joints together so each command follows the same arc.
+        progress = self.arm_step / self.ARM_MOVEMENT_STEPS
+        positions = tuple(
+            round(up + (down - up) * progress)
+            for up, down in zip(self.ARM_UP_POSITIONS, self.ARM_DOWN_POSITIONS)
+        )
+        self.first_position, self.second_position, self.third_position = positions
+
+        self.first_servo.set_position(self.first_position, use_time)
+        # Servo 4 moves through a short range, so give it twice as long per step.
+        self.second_servo.set_position(
+            self.second_position,
+            use_time * self.SERVO_4_TIME_MULTIPLIER,
+        )
+        self.third_servo.set_position(self.third_position, use_time)
+
+    def rotate_left(self, use_time=1000):
+        # Servo 6 handles rotation; each call moves by a larger 500-microsecond step.
+        self.rotate_position = self.rotate_servo.set_position(
+            self.rotate_position - self.ROTATION_STEP,
+            use_time,
+        )
+        return self.rotate_position
+
+    def rotate_right(self, use_time=1000):
+        # The Servo class clamps the target to its configured 500-2500 range.
+        self.rotate_position = self.rotate_servo.set_position(
+            self.rotate_position + self.ROTATION_STEP,
+            use_time,
+        )
+        return self.rotate_position
+
+    def open_claw(self, use_time=1000):
+        # A 2500 microsecond pulse opens the claw.
+        self.claw_servo.set_position(self.claw_open_pulse, use_time)
+        self.claw_open = True
+
+    def close_claw(self, use_time=1000):
+        # A 500 microsecond pulse closes the claw.
+        self.claw_servo.set_position(self.claw_closed_pulse, use_time)
+        self.claw_open = False
+
+    def toggle_claw(self, use_time=1000):
+        # Switch between open and closed instead of repeating one position.
+        if self.claw_open:
+            self.close_claw(use_time)
+        else:
+            self.open_claw(use_time)
+
+    def stop_all(self):
+        """Stop the arm and rotation servos at their current positions."""
+        # A zero-duration command holds each servo at its current target.
+        self.first_servo.set_position(self.first_position, 0)
+        self.second_servo.set_position(self.second_position, 0)
+        self.third_servo.set_position(self.third_position, 0)
+        self.rotate_servo.set_position(self.rotate_position, 0)
+
+    def return_to_start(self, use_time=1000):
+        """Move the arm joints and rotation back to their starting positions."""
+        # Retrace the coordinated joint path, waiting for each step to finish.
+        if self.arm_step == 0:
+            # At startup the software assumes the start pose, so command it explicitly.
+            self._move_joints_along_path(use_time)
+            time.sleep(
+                use_time * self.SERVO_4_TIME_MULTIPLIER / 1000
+            )
+
+        while self.arm_step > 0:
+            self.move_up(use_time)
+            time.sleep(
+                use_time * self.SERVO_4_TIME_MULTIPLIER / 1000
+            )
+
+        # Return rotation to its start independently; leave the claw unchanged.
+        self.rotate_position = self.rotate_servo.set_position(
+            self.ROTATION_START_POSITION,
+            use_time,
+        )
+        time.sleep(use_time / 1000)
