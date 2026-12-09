@@ -152,6 +152,15 @@ class RemoteObserver:
                 "time": time.strftime("%H:%M:%S"),
             }
             self._messages.append(message)
+
+            # Temporary terminal integration output; the web UI also displays
+            # the same message through get_state().
+            print(
+                f"[FIELD OBSERVER] {message['sender']} | "
+                f"msg_id={message['msg_id']} | {message['text']}",
+                flush=True,
+            )
+
             if len(self._messages) > 50:
                 del self._messages[:-50]
 
