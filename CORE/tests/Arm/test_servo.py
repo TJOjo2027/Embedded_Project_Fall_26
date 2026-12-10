@@ -2,7 +2,7 @@ import sys
 import time
 import unittest
 
-from CORE.app.arm.servo import Servo
+from CORE.subsystems.arm.servo import Servo
 
 
 class FakeBus:
