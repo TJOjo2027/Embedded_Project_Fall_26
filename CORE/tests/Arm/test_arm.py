@@ -2,7 +2,7 @@ import sys
 import time
 import unittest
 
-from CORE.app.arm.arm import Arm
+from CORE.subsystems.arm.arm import Arm
 
 
 class FakeBus:
