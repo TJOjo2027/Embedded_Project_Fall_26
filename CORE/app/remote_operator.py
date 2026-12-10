@@ -33,7 +33,10 @@ def run_terminal():
 
 def run_web():
     """Run the existing Flask Remote Operator station."""
-    from flask import Flask, jsonify, render_template, request
+    import urllib.error
+    import urllib.request
+
+    from flask import Flask, Response, jsonify, render_template, request
 
     mqtt = MqttClient(config.BROKER, config.PORT, config.KEEPALIVE)
     observer = RemoteObserver(mqtt)
@@ -43,9 +46,24 @@ def run_web():
 
     app = Flask(__name__)
 
+    def get_camera_base(robot_id):
+        camera_url = config.CAMERA_URLS.get(robot_id)
+        if not camera_url:
+            return None
+        return camera_url.rsplit("/video_feed", 1)[0]
+
+    def open_camera(robot_id, path):
+        base = get_camera_base(robot_id)
+        if base is None:
+            return None
+        try:
+            return urllib.request.urlopen(base + path, timeout=5)
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError):
+            return None
+
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", camera_urls=config.CAMERA_URLS)
 
     @app.post("/api/key")
     def api_key():
@@ -62,6 +80,53 @@ def run_web():
     @app.get("/api/state")
     def api_state():
         return jsonify(observer.get_state())
+
+    @app.get("/camera/<int:robot_id>/video_feed")
+    def camera_video_feed(robot_id):
+        upstream = open_camera(robot_id, "/video_feed")
+        if upstream is None:
+            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+        content_type = upstream.headers.get(
+            "Content-Type", "multipart/x-mixed-replace; boundary=frame"
+        )
+
+        def forward_frames():
+            try:
+                while True:
+                    chunk = upstream.read1(16384)
+                    if not chunk:
+                        break
+                    yield chunk
+            finally:
+                upstream.close()
+
+        return Response(
+            forward_frames(),
+            content_type=content_type,
+            headers={"Cache-Control": "no-cache, no-store"},
+        )
+
+    @app.get("/camera/<int:robot_id>/snapshot.jpg")
+    def camera_snapshot(robot_id):
+        upstream = open_camera(robot_id, "/snapshot.jpg")
+        if upstream is None:
+            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+        with upstream:
+            return Response(
+                upstream.read(),
+                mimetype=upstream.headers.get("Content-Type", "image/jpeg"),
+            )
+
+    @app.get("/camera/<int:robot_id>/status")
+    def camera_status(robot_id):
+        upstream = open_camera(robot_id, "/status")
+        if upstream is None:
+            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+        with upstream:
+            return Response(
+                upstream.read(),
+                mimetype=upstream.headers.get("Content-Type", "application/json"),
+            )
 
     try:
         app.run(host=config.WEB_HOST, port=config.WEB_PORT, threaded=True)

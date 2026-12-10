@@ -8,7 +8,7 @@ PREFIX = "Italian_Sando"
 
 # Site Settings (Claude gave this)
 WEB_HOST = "0.0.0.0"
-WEB_PORT = 5000
+WEB_PORT = 8000
 
 # Robot Settings
 ROBOT_IDS = (1, 2)
@@ -111,4 +111,10 @@ KEYMAP = {
     "Digit1":     (None,     "select",     "select", 1),
     "Digit2":     (None,     "select",     "select", 2),
     "Escape":     (None,     "stop_all",   "stop",   0),
+}
+
+# Robot camera stream URLs (direct HTTP MJPEG streams)
+CAMERA_URLS = {
+    1: "http://192.168.6.168:5000/video_feed",
+    2: "http://192.168.6.157:5000/video_feed",
 }

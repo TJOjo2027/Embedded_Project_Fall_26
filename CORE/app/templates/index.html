@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Italian Sando Remote Operator Station</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
 </head>
 <body>
     <main class="station">
@@ -20,7 +20,7 @@
             <div class="camera-panel">
                 <img id="cam" alt="Selected robot camera feed" hidden>
                 <div id="no-signal" class="camera-placeholder">
-                    <span>Camera feed unavailable</span>
+                    <span id="no-signal-text">Camera feed unavailable</span>
                 </div>
             </div>
 
@@ -47,6 +47,6 @@
         </section>
     </main>
 
-    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v=3"></script>
 </body>
 </html>
