@@ -1,5 +1,13 @@
 """Robot application integration for the drive and arm subsystems."""
 
+import argparse
+import sys
+import time
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 try:
     from . import config
 except ImportError:
@@ -152,15 +160,35 @@ class RobotApplication:
         self.enter_idle()
 
 
-# MQTT integration point: later subscribe to:
-# - Italian_Sando/robot<N>/cmd/drive
-# - Italian_Sando/robot<N>/cmd/claw
-# Decode JSON and call handle_drive_command() or handle_claw_command().
-# A retained/status heartbeat callback should call set_selected().
+def main(argv=None):
+    """Start this robot in IDLE and wait for future MQTT integration.
+
+    Run with ``python CORE/app/robot.py 1`` (or ``2``) from the repository root.
+    """
+    parser = argparse.ArgumentParser(description="Run the robot control application")
+    parser.add_argument("robot_id", type=int, choices=config.ROBOT_IDS)
+    args = parser.parse_args(argv)
+
+    application = RobotApplication(robot_id=args.robot_id)
+    try:
+        application.initialize_hardware()
+        application.enter_idle()
+        print(
+            f"[ROBOT {args.robot_id}] IDLE; waiting for selection "
+            "(MQTT is not connected)"
+        )
+
+        while True:
+            # TODO: connect MQTT, subscribe to this robot's drive and claw
+            # command topics, and update selection from the operator heartbeat.
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print(f"\n[ROBOT {args.robot_id}] Shutdown requested")
+    finally:
+        application.shutdown()
+
+    return 0
 
 
 if __name__ == "__main__":
-    # Hardware startup and MQTT callbacks intentionally remain TODO.
-    # This file should not connect to the broker or move hardware until a
-    # separate robot startup method is added.
-    print("[ROBOT] Arm and drive integration stubs are ready; MQTT is disabled")
+    raise SystemExit(main())

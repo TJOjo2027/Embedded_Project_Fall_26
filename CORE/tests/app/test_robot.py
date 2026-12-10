@@ -1,9 +1,11 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
 
+import robot
 from robot import RobotApplication
 
 
@@ -124,6 +126,36 @@ class RobotApplicationTests(unittest.TestCase):
         self.assertEqual(self.robot.state, self.robot.IDLE)
         self.assertEqual(self.drive.calls, [("stop",)])
         self.assertEqual(self.arm.calls, [("stop_all",)])
+
+    def test_main_initializes_idle_robot_and_shuts_down_on_interrupt(self):
+        events = []
+
+        class FakeApplication:
+            def __init__(self, robot_id):
+                events.append(("create", robot_id))
+
+            def initialize_hardware(self):
+                events.append(("initialize",))
+
+            def enter_idle(self):
+                events.append(("idle",))
+
+            def shutdown(self):
+                events.append(("shutdown",))
+
+        with (
+            patch.object(robot, "RobotApplication", FakeApplication),
+            patch.object(robot.time, "sleep", side_effect=KeyboardInterrupt),
+        ):
+            result = robot.main(["2"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(events, [
+            ("create", 2),
+            ("initialize",),
+            ("idle",),
+            ("shutdown",),
+        ])
 
 
 if __name__ == "__main__":
