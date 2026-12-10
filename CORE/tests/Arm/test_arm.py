@@ -71,6 +71,17 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(packet[4], 4)
         self.assertEqual(packet[5] + packet[6] * 256, 2500)
 
+    def test_start_initialization_commands_all_calibrated_positions(self):
+        self.arm.initialize_start_position(use_time=500)
+
+        packet_ids = [message.packet[4] for message in self.bus.messages]
+        self.assertEqual(packet_ids, [3, 4, 5, 6, 1])
+        self.assertEqual(
+            [message.packet[5] + message.packet[6] * 256 for message in self.bus.messages],
+            [1500, 2500, 1500, 1500, 500],
+        )
+        self.assertFalse(self.arm.claw_open)
+
     def test_servo_4_ignores_small_target_changes_until_threshold(self):
         self.arm.initialize_servo_4()
         self.bus.messages.clear()

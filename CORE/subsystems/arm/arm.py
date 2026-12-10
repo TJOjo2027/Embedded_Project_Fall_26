@@ -104,6 +104,28 @@ class Arm:
         )
         self._second_position_commanded = True
 
+    def initialize_start_position(self, use_time=500):
+        """Command every arm actuator to its calibrated startup position."""
+        self.first_position = self.first_servo.set_position(
+            self.ARM_UP_POSITIONS[0],
+            use_time,
+        )
+        self.second_position = self.second_servo.set_position(
+            self.ARM_UP_POSITIONS[1],
+            use_time,
+        )
+        self._last_second_position = self.second_position
+        self._second_position_commanded = True
+        self.third_position = self.third_servo.set_position(
+            self.ARM_UP_POSITIONS[2],
+            use_time,
+        )
+        self.rotate_position = self.rotate_servo.set_position(
+            self.ROTATION_START_POSITION,
+            use_time,
+        )
+        self.close_claw(use_time)
+
     def move_up(self, use_time=1000, increment=1):
         """Move one step toward the raised end of the coordinated arm path."""
         next_step = max(0, round(self.arm_step - increment, 6))

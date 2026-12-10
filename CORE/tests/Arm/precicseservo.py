@@ -19,7 +19,7 @@ use_time = 1000
 -- 6: rotation servo 
 '''
 
-
+'''
 # Moves arm down to grab a block
 servo_id = 3
 pulse_width = 900
@@ -46,12 +46,12 @@ pulse_width = 2500
 msg = i2c_msg.write(__i2c_addr, [reg, servo_count.to_bytes(1, 'little', signed=True)[0], list(use_time.to_bytes(2, 'little', signed=True))[0], list(use_time.to_bytes(2, 'little', signed=True))[1], servo_id.to_bytes(1, 'little', signed=True)[0], list(pulse_width.to_bytes(2, 'little', signed=True))[0], list(pulse_width.to_bytes(2, 'little', signed=True))[1]])
 bus.i2c_rdwr(msg)
 time.sleep(2)
-pulse_width = 500
+pulse_width = 1500
 msg = i2c_msg.write(__i2c_addr, [reg, servo_count.to_bytes(1, 'little', signed=True)[0], list(use_time.to_bytes(2, 'little', signed=True))[0], list(use_time.to_bytes(2, 'little', signed=True))[1], servo_id.to_bytes(1, 'little', signed=True)[0], list(pulse_width.to_bytes(2, 'little', signed=True))[0], list(pulse_width.to_bytes(2, 'little', signed=True))[1]])
 bus.i2c_rdwr(msg)
 time.sleep(2)
 
-
+'''
 # resets arm to original position 
 servo_id = 3
 pulse_width = 1500 # straight up

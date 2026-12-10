@@ -85,8 +85,8 @@ class RobotApplication:
             from CORE.subsystems.arm.arm import Arm
 
             self.arm = Arm()
-        if hasattr(self.arm, "initialize_servo_4"):
-            self.arm.initialize_servo_4()
+        if hasattr(self.arm, "initialize_start_position"):
+            self.arm.initialize_start_position(use_time=500)
 
     def enter_idle(self):
         """Stop all motion and leave this robot waiting for selection."""
@@ -95,6 +95,8 @@ class RobotApplication:
 
     def enter_active(self):
         """Accept drive and arm commands while this robot is selected."""
+        if self.state == self.ACTIVE:
+            return
         self.state = self.ACTIVE
 
     def set_selected(self, selected):
@@ -176,14 +178,24 @@ class RobotApplication:
         if command_state == "stop":
             self._stop_arm_motion(action)
             return True
-        if command_state not in ("start", "set"):
-            return False
 
         if action == "claw_toggle":
-            self.arm.toggle_claw()
+            if command_state != "set":
+                return False
+            claw_open = payload.get(config.KEY_CLAW_OPEN)
+            if isinstance(claw_open, bool):
+                if claw_open != self.arm.claw_open:
+                    if claw_open:
+                        self.arm.open_claw()
+                    else:
+                        self.arm.close_claw()
+            else:
+                self.arm.toggle_claw()
             return True
 
         if action not in ("up", "down", "rotate_ccw", "rotate_cw"):
+            return False
+        if command_state != "start":
             return False
 
         if command_state == "start" and self._mqtt_running:
