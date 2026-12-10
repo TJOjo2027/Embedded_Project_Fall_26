@@ -1,4 +1,3 @@
-const CAMERA_URLS = {1: "", 2: ""};
 let currentCameraRobot = null;
 let cameraRetryTimer = null;
 
@@ -72,7 +71,7 @@ function updateState(state) {
         heading.textContent = message.sender || "Field Observer";
 
         const text = document.createElement("p");
-        text.textContent = message.text;
+        text.textContent = formatRobotMessage(message.text);
 
         const time = document.createElement("small");
         time.textContent = message.time;
@@ -82,6 +81,19 @@ function updateState(state) {
         item.appendChild(time);
         messages.appendChild(item);
     });
+}
+
+function formatRobotMessage(text) {
+    if (typeof text !== "string") {
+        return text;
+    }
+
+    const match = text.match(/^ROBOT[_ ](\d+)\s*:\s*(.*)$/i);
+    if (!match) {
+        return text;
+    }
+
+    return "ROBOT " + match[1] + ": " + match[2].trim();
 }
 
 async function pollState() {
@@ -100,11 +112,20 @@ async function pollState() {
 setInterval(pollState, 200);
 pollState();
 
-function showNoSignal() {
+function showNoSignal(selectedRobot) {
     const camera = document.getElementById("cam");
     const noSignal = document.getElementById("no-signal");
+    let noSignalText = document.getElementById("no-signal-text");
+    if (!noSignalText) {
+        noSignalText = document.createElement("span");
+        noSignalText.id = "no-signal-text";
+        noSignal.appendChild(noSignalText);
+    }
     camera.hidden = true;
     noSignal.hidden = false;
+    noSignalText.textContent = selectedRobot
+        ? "Robot " + selectedRobot + " camera feed unavailable"
+        : "Camera feed unavailable";
 }
 
 function setCamera(selectedRobot) {
@@ -117,17 +138,21 @@ function setCamera(selectedRobot) {
 
     const camera = document.getElementById("cam");
     const noSignal = document.getElementById("no-signal");
-    const cameraUrl = CAMERA_URLS[selectedRobot];
 
-    if (!cameraUrl) {
-        showNoSignal();
+    if (![1, 2].includes(selectedRobot)) {
+        showNoSignal(selectedRobot);
         return;
     }
 
-    noSignal.hidden = true;
-    camera.hidden = false;
+    showNoSignal(selectedRobot);
+
+    const cameraUrl = "/camera/" + selectedRobot + "/video_feed";
+    camera.onload = function () {
+        noSignal.hidden = true;
+        camera.hidden = false;
+    };
     camera.onerror = function () {
-        showNoSignal();
+        showNoSignal(selectedRobot);
         cameraRetryTimer = setTimeout(function () {
             setCameraUrlAfterRetry(selectedRobot);
         }, 2000);
@@ -137,8 +162,8 @@ function setCamera(selectedRobot) {
 
 function setCameraUrlAfterRetry(selectedRobot) {
     const camera = document.getElementById("cam");
-    if (CAMERA_URLS[selectedRobot]) {
-        camera.hidden = false;
-        camera.src = CAMERA_URLS[selectedRobot];
+    if ([1, 2].includes(selectedRobot)) {
+        showNoSignal(selectedRobot);
+        camera.src = "/camera/" + selectedRobot + "/video_feed";
     }
 }
