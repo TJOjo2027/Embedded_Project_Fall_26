@@ -8,11 +8,13 @@ class Arm:
 
     # The precise servo test provides the two ends of the arm's curved path.
     ARM_UP_POSITIONS = (1500, 2500, 1500)
-    ARM_DOWN_POSITIONS = (900, 2300, 2155)
+    ARM_DOWN_POSITIONS = (900, 2150, 2300)
     ARM_MOVEMENT_STEPS = 6
     SERVO_4_TIME_MULTIPLIER = 2
+    SERVO_4_MIN_POSITION_CHANGE = 25
     ROTATION_START_POSITION = 1500
-    ROTATION_STEP = 500
+    # Small set-position changes let the PWM controller interpolate smoothly.
+    ROTATION_STEP = 50
 
     def __init__(self, bus=None, servo_ids=None, deviations=None):
         # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
@@ -59,7 +61,7 @@ class Arm:
             bus,
             deviation=deviations.get("second", 0),
             # Second joint range demonstrated by the precise servo test.
-            min_pulse_width=2300,
+            min_pulse_width=2150,
             max_pulse_width=2500,
         )
         self.third_servo = Servo(
@@ -68,7 +70,7 @@ class Arm:
             deviation=deviations.get("third", 0),
             # Third joint range demonstrated by the precise servo test.
             min_pulse_width=1500,
-            max_pulse_width=2155,
+            max_pulse_width=2300,
         )
         self.rotate_servo = Servo(
             servo_ids["rotate"],
@@ -83,20 +85,41 @@ class Arm:
         self.first_position, self.second_position, self.third_position = (
             self.ARM_UP_POSITIONS
         )
+        # Track the last pulse sent to servo 4; avoid sending unchanged or
+        # accidental 1500-pulse commands when only rotation or stopping occurs.
+        self._last_second_position = self.second_position
+        self._second_position_commanded = False
         self.rotate_position = self.ROTATION_START_POSITION
         self.claw_open = False
         self.claw_open_pulse = 2500
         self.claw_closed_pulse = 500
 
-    def move_up(self, use_time=1000):
-        """Move one step toward the raised end of the coordinated arm path."""
-        self.arm_step = max(0, self.arm_step - 1)
-        self._move_joints_along_path(use_time)
+    def initialize_servo_4(self, use_time=500):
+        """Move only servo 4 to its defined raised-start target once."""
+        if self._second_position_commanded:
+            return
+        self._last_second_position = self.second_servo.set_position(
+            self.second_position,
+            use_time,
+        )
+        self._second_position_commanded = True
 
-    def move_down(self, use_time=1000):
+    def move_up(self, use_time=1000, increment=1):
+        """Move one step toward the raised end of the coordinated arm path."""
+        next_step = max(0, round(self.arm_step - increment, 6))
+        if next_step != self.arm_step:
+            self.arm_step = next_step
+            self._move_joints_along_path(use_time)
+
+    def move_down(self, use_time=1000, increment=1):
         """Move one step toward the lowered end of the coordinated arm path."""
-        self.arm_step = min(self.ARM_MOVEMENT_STEPS, self.arm_step + 1)
-        self._move_joints_along_path(use_time)
+        next_step = min(
+            self.ARM_MOVEMENT_STEPS,
+            round(self.arm_step + increment, 6),
+        )
+        if next_step != self.arm_step:
+            self.arm_step = next_step
+            self._move_joints_along_path(use_time)
 
     def _move_joints_along_path(self, use_time):
         # Interpolate all joints together so each command follows the same arc.
@@ -108,15 +131,23 @@ class Arm:
         self.first_position, self.second_position, self.third_position = positions
 
         self.first_servo.set_position(self.first_position, use_time)
-        # Servo 4 moves through a short range, so give it twice as long per step.
-        self.second_servo.set_position(
-            self.second_position,
-            use_time * self.SERVO_4_TIME_MULTIPLIER,
-        )
+        # Servo 4 is stable only when its interpolated arm position changes.
+        # Do not reissue servo 4 for rotation, stop, or repeated boundary steps.
+        if (
+            not self._second_position_commanded
+            or abs(self.second_position - self._last_second_position)
+            >= self.SERVO_4_MIN_POSITION_CHANGE
+        ):
+            self.second_servo.set_position(
+                self.second_position,
+                use_time * self.SERVO_4_TIME_MULTIPLIER,
+            )
+            self._last_second_position = self.second_position
+            self._second_position_commanded = True
         self.third_servo.set_position(self.third_position, use_time)
 
     def rotate_left(self, use_time=1000):
-        # Servo 6 handles rotation; each call moves by a larger 500-microsecond step.
+        # Servo 6 moves in small target increments for smoother rotation.
         self.rotate_position = self.rotate_servo.set_position(
             self.rotate_position - self.ROTATION_STEP,
             use_time,
@@ -152,8 +183,16 @@ class Arm:
         """Stop the arm and rotation servos at their current positions."""
         # A zero-duration command holds each servo at its current target.
         self.first_servo.set_position(self.first_position, 0)
-        self.second_servo.set_position(self.second_position, 0)
         self.third_servo.set_position(self.third_position, 0)
+        self.rotate_servo.set_position(self.rotate_position, 0)
+
+    def stop_arm(self):
+        """Hold only the three coordinated arm joints."""
+        self.first_servo.set_position(self.first_position, 0)
+        self.third_servo.set_position(self.third_position, 0)
+
+    def stop_rotation(self):
+        """Hold only the base rotation servo."""
         self.rotate_servo.set_position(self.rotate_position, 0)
 
     def return_to_start(self, use_time=1000):

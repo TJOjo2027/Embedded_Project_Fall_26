@@ -63,24 +63,24 @@ class Servo:
             pulse_bytes[1],
         ]
 
-        # Send the packet once, then retry once if the I2C bus reports an error.
-        try:
+        def build_message():
             try:
                 import smbus2
 
-                message = smbus2.i2c_msg.write(self.i2c_address, packet)
-            except ImportError:
-                message = _TestI2cMessage(self.i2c_address, packet)
+                if isinstance(self.bus, smbus2.SMBus):
+                    return smbus2.i2c_msg.write(self.i2c_address, packet)
+            except (ImportError, AttributeError):
+                pass
+            return _TestI2cMessage(self.i2c_address, packet)
+
+        # Send the packet once, then retry once if the I2C bus reports an error.
+        try:
+            message = build_message()
             self.bus.i2c_rdwr(message)
         except Exception:
             # Retry the I2C transaction once as recommended in the MasterPi ICD.
             try:
-                try:
-                    import smbus2
-
-                    message = smbus2.i2c_msg.write(self.i2c_address, packet)
-                except ImportError:
-                    message = _TestI2cMessage(self.i2c_address, packet)
+                message = build_message()
                 self.bus.i2c_rdwr(message)
             except Exception as error:
                 raise RuntimeError("Could not send servo I2C command") from error

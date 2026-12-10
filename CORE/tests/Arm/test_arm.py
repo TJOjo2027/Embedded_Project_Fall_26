@@ -28,39 +28,78 @@ class ArmTests(unittest.TestCase):
 
         packets = [message.packet for message in self.bus.messages]
         self.assertEqual(self.arm.first_position, 1000)
-        self.assertEqual(self.arm.second_position, 2333)
-        self.assertEqual(self.arm.third_position, 2046)
+        self.assertEqual(self.arm.second_position, 2208)
+        self.assertEqual(self.arm.third_position, 2167)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
         self.assertEqual(packets[-3][5:], [232, 3])
-        self.assertEqual(packets[-2][5:], [29, 9])
-        self.assertEqual(packets[-1][5:], [254, 7])
+        self.assertEqual(packets[-2][5:], [160, 8])
+        self.assertEqual(packets[-1][5:], [119, 8])
 
     def test_move_down_changes_position(self):
         self.arm.move_down(500)
 
         packets = [message.packet for message in self.bus.messages]
         self.assertEqual(self.arm.first_position, 1400)
-        self.assertEqual(self.arm.second_position, 2467)
-        self.assertEqual(self.arm.third_position, 1609)
+        self.assertEqual(self.arm.second_position, 2442)
+        self.assertEqual(self.arm.third_position, 1633)
         self.assertEqual(packets[-3][4], 3)
         self.assertEqual(packets[-2][4], 4)
         self.assertEqual(packets[-1][4], 5)
         self.assertEqual(packets[-3][5:], [120, 5])
-        self.assertEqual(packets[-2][5:], [163, 9])
-        self.assertEqual(packets[-1][5:], [73, 6])
+        self.assertEqual(packets[-2][5:], [138, 9])
+        self.assertEqual(packets[-1][5:], [97, 6])
         self.assertEqual(packets[-3][2:4], [244, 1])
         self.assertEqual(packets[-2][2:4], [232, 3])
         self.assertEqual(packets[-1][2:4], [244, 1])
+
+    def test_fractional_arm_steps_interpolate_smoothly(self):
+        self.arm.move_down(use_time=50, increment=0.2)
+
+        self.assertEqual(self.arm.arm_step, 0.2)
+        self.assertEqual(self.arm.first_position, 1480)
+        self.assertEqual(self.arm.second_position, 2488)
+        self.assertEqual(self.arm.third_position, 1527)
+
+    def test_servo_4_is_initialized_to_start_position_once(self):
+        self.arm.initialize_servo_4(use_time=500)
+        self.arm.initialize_servo_4(use_time=500)
+
+        self.assertEqual(len(self.bus.messages), 1)
+        packet = self.bus.messages[0].packet
+        self.assertEqual(packet[4], 4)
+        self.assertEqual(packet[5] + packet[6] * 256, 2500)
+
+    def test_servo_4_ignores_small_target_changes_until_threshold(self):
+        self.arm.initialize_servo_4()
+        self.bus.messages.clear()
+
+        for _ in range(2):
+            self.arm.move_down(use_time=50, increment=0.2)
+
+        packet_ids = [message.packet[4] for message in self.bus.messages]
+        self.assertNotIn(4, packet_ids)
+
+        self.arm.move_down(use_time=50, increment=0.2)
+
+        servo_4_packets = [
+            message.packet
+            for message in self.bus.messages
+            if message.packet[4] == 4
+        ]
+        self.assertEqual(len(servo_4_packets), 1)
+        pulse = servo_4_packets[0][5] + servo_4_packets[0][6] * 256
+        self.assertGreaterEqual(pulse, 2150)
+        self.assertLessEqual(pulse, 2500)
 
     def test_move_down_respects_each_servo_range(self):
         for _ in range(self.arm.ARM_MOVEMENT_STEPS):
             self.arm.move_down(500)
 
         self.assertEqual(self.arm.first_position, 900)
-        self.assertEqual(self.arm.second_position, 2300)
-        self.assertEqual(self.arm.third_position, 2155)
+        self.assertEqual(self.arm.second_position, 2150)
+        self.assertEqual(self.arm.third_position, 2300)
         self.assertEqual(self.arm.arm_step, self.arm.ARM_MOVEMENT_STEPS)
 
     def test_move_up_and_down_follow_same_path(self):
@@ -82,18 +121,44 @@ class ArmTests(unittest.TestCase):
     def test_rotation_moves_the_rotate_servo(self):
         position = self.arm.rotate_right(500)
 
-        self.assertEqual(position, 2000)
+        self.assertEqual(position, 1550)
         self.assertEqual(self.bus.messages[-1].packet[4], 6)
-        self.assertEqual(self.bus.messages[-1].packet[5:], [208, 7])
+        self.assertEqual(self.bus.messages[-1].packet[5:], [14, 6])
 
     def test_rotation_stays_within_servo_range(self):
-        for _ in range(10):
+        for _ in range(20):
             self.arm.rotate_right(500)
         self.assertEqual(self.arm.rotate_position, 2500)
 
-        for _ in range(10):
+        for _ in range(40):
             self.arm.rotate_left(500)
         self.assertEqual(self.arm.rotate_position, 500)
+
+    def test_stop_rotation_does_not_command_arm_joints(self):
+        self.bus.messages.clear()
+
+        self.arm.stop_rotation()
+
+        packets = [message.packet for message in self.bus.messages]
+        self.assertEqual([packet[4] for packet in packets], [6])
+
+    def test_stop_arm_does_not_command_rotation_servo(self):
+        self.bus.messages.clear()
+
+        self.arm.stop_arm()
+
+        packets = [message.packet for message in self.bus.messages]
+        self.assertEqual([packet[4] for packet in packets], [3, 5])
+
+    def test_repeated_up_at_start_does_not_recommand_servo_4(self):
+        self.bus.messages.clear()
+
+        self.arm.move_up(500)
+        self.arm.move_up(500)
+
+        packet_ids = [message.packet[4] for message in self.bus.messages]
+        self.assertNotIn(4, packet_ids)
+        self.assertEqual(packet_ids, [])
 
     def test_claw_toggle_opens_then_closes(self):
         self.arm.toggle_claw(500)
@@ -116,10 +181,7 @@ class ArmTests(unittest.TestCase):
         self.arm.stop_all()
 
         packets = [message.packet for message in self.bus.messages]
-        self.assertEqual(packets[-4][4], 3)
-        self.assertEqual(packets[-3][4], 4)
-        self.assertEqual(packets[-2][4], 5)
-        self.assertEqual(packets[-1][4], 6)
+        self.assertEqual([packet[4] for packet in packets], [3, 5, 6])
         self.assertEqual(
             (
                 self.arm.first_position,
@@ -129,8 +191,8 @@ class ArmTests(unittest.TestCase):
             ),
             positions,
         )
-        self.assertEqual(packets[-1][5:], [208, 7])
-        self.assertEqual([packet[2:4] for packet in packets], [[0, 0]] * 4)
+        self.assertEqual(packets[-1][5:], [14, 6])
+        self.assertEqual([packet[2:4] for packet in packets], [[0, 0]] * 3)
 
     def test_return_to_start_retraces_arm_and_centers_rotation(self):
         for _ in range(self.arm.ARM_MOVEMENT_STEPS):

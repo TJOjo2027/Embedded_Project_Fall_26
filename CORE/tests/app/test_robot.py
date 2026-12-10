@@ -30,16 +30,16 @@ class FakeArm:
     def __init__(self):
         self.calls = []
 
-    def move_up(self):
+    def move_up(self, use_time=1000, increment=1):
         self.calls.append(("move_up",))
 
-    def move_down(self):
+    def move_down(self, use_time=1000, increment=1):
         self.calls.append(("move_down",))
 
-    def rotate_left(self):
+    def rotate_left(self, use_time=1000):
         self.calls.append(("rotate_left",))
 
-    def rotate_right(self):
+    def rotate_right(self, use_time=1000):
         self.calls.append(("rotate_right",))
 
     def toggle_claw(self):
@@ -47,6 +47,28 @@ class FakeArm:
 
     def stop_all(self):
         self.calls.append(("stop_all",))
+
+    def stop_arm(self):
+        self.calls.append(("stop_arm",))
+
+    def stop_rotation(self):
+        self.calls.append(("stop_rotation",))
+
+
+
+class FakeMqtt:
+    def __init__(self):
+        self.subscriptions = {}
+        self.connected = False
+
+    def subscribe(self, topic, callback):
+        self.subscriptions[topic] = callback
+
+    def connect(self, timeout=10):
+        self.connected = True
+
+    def disconnect(self):
+        self.connected = False
 
 
 class RobotApplicationTests(unittest.TestCase):
@@ -119,6 +141,68 @@ class RobotApplicationTests(unittest.TestCase):
             [("move_up",), ("toggle_claw",)],
         )
 
+    def test_arm_rotation_mapping_is_physical_direction(self):
+        self.robot.set_selected(True)
+
+        self.robot.handle_claw_command({
+            "action": "rotate_ccw",
+            "state": "start",
+        })
+        self.robot.handle_claw_command({
+            "action": "rotate_cw",
+            "state": "start",
+        })
+
+        self.assertEqual(
+            self.arm.calls,
+            [("rotate_right",), ("rotate_left",)],
+        )
+
+    def test_rotation_stop_does_not_hold_or_move_arm_joints(self):
+        self.robot.set_selected(True)
+        self.robot._mqtt_running = True
+
+        self.robot.handle_claw_command({
+            "action": "rotate_ccw",
+            "state": "start",
+        })
+        self.robot.handle_claw_command({
+            "action": "rotate_ccw",
+            "state": "stop",
+        })
+
+        self.assertIn("stop_rotation", [call[0] for call in self.arm.calls])
+        self.assertNotIn("stop_arm", [call[0] for call in self.arm.calls])
+        self.assertNotIn("stop_all", [call[0] for call in self.arm.calls])
+
+    def test_up_and_rotation_can_be_active_together(self):
+        self.robot.set_selected(True)
+        self.robot._mqtt_running = True
+
+        self.robot.handle_claw_command({
+            "action": "up",
+            "state": "start",
+        })
+        self.robot.handle_claw_command({
+            "action": "rotate_ccw",
+            "state": "start",
+        })
+
+        self.assertIn("up", self.robot._arm_active_actions)
+        self.assertIn("rotate_ccw", self.robot._arm_active_actions)
+
+        self.robot.handle_claw_command({
+            "action": "up",
+            "state": "stop",
+        })
+
+        self.assertNotIn("up", self.robot._arm_active_actions)
+        self.assertIn("rotate_ccw", self.robot._arm_active_actions)
+        self.robot.handle_claw_command({
+            "action": "rotate_ccw",
+            "state": "stop",
+        })
+
     def test_deselection_stops_drive_and_arm(self):
         self.robot.set_selected(True)
         self.robot.set_selected(False)
@@ -126,6 +210,50 @@ class RobotApplicationTests(unittest.TestCase):
         self.assertEqual(self.robot.state, self.robot.IDLE)
         self.assertEqual(self.drive.calls, [("stop",)])
         self.assertEqual(self.arm.calls, [("stop_all",)])
+
+    def test_buzzer_command_updates_state_only_when_active(self):
+        handled = self.robot.handle_buzzer_command({
+            "action": "buzzer",
+            "state": "set",
+            "buzzer_on": True,
+        })
+        self.assertFalse(handled)
+
+        self.robot.set_selected(True)
+        handled = self.robot.handle_buzzer_command({
+            "action": "buzzer",
+            "state": "set",
+            "buzzer_on": True,
+        })
+        self.assertTrue(handled)
+        self.assertTrue(self.robot.buzzer_on)
+
+    def test_mqtt_subscribes_to_numeric_robot_topics_and_status(self):
+        mqtt = FakeMqtt()
+        robot_app = RobotApplication(robot_id="BRONNY", mqtt=mqtt)
+
+        robot_app.initialize_mqtt()
+
+        self.assertEqual(set(mqtt.subscriptions), {
+            "Italian_Sando/robot1/cmd/drive",
+            "Italian_Sando/robot1/cmd/claw",
+            "Italian_Sando/robot1/cmd/buzzer",
+            "Italian_Sando/operator/status",
+        })
+
+        robot_app.on_status_message(
+            "Italian_Sando/operator/status",
+            '{"online": true, "selected_robot": 1}',
+        )
+        self.assertEqual(robot_app.state, robot_app.ACTIVE)
+
+        robot_app.on_status_message(
+            "Italian_Sando/operator/status",
+            '{"online": true, "selected_robot": 2}',
+        )
+        self.assertEqual(robot_app.state, robot_app.IDLE)
+
+        robot_app.shutdown_mqtt()
 
     def test_main_initializes_idle_robot_and_shuts_down_on_interrupt(self):
         events = []
