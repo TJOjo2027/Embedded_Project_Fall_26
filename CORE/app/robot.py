@@ -21,6 +21,8 @@ class RobotApplication:
     ACTIVE = "ACTIVE"
 
     def __init__(self, robot_id=None, drive=None, arm=None, speed_level=None):
+        if robot_id is not None:
+            robot_id = config.RobotId(robot_id).value
         self.robot_id = robot_id
         self.state = self.IDLE
         self.speed_level = (
@@ -34,7 +36,7 @@ class RobotApplication:
         if self.drive is None:
             from CORE.subsystems.drive.drive import car
 
-            name = f"robot{self.robot_id}" if self.robot_id is not None else "robot"
+            name = self.robot_id if self.robot_id is not None else "robot"
             self.drive = car(name=name)
 
         if self.arm is None:
@@ -163,13 +165,19 @@ class RobotApplication:
 def main(argv=None):
     """Start this robot in IDLE and wait for future MQTT integration.
 
-    Run with ``python CORE/app/robot.py 1`` (or ``2``) from the repository root.
+    Run with ``python CORE/app/robot.py BRONNY`` (or ``LEBRON``)
+    from the repository root.
     """
     parser = argparse.ArgumentParser(description="Run the robot control application")
-    parser.add_argument("robot_id", type=int, choices=config.ROBOT_IDS)
+    parser.add_argument(
+        "robot_id",
+        type=config.RobotId,
+        choices=tuple(config.RobotId),
+        metavar="BRONNY|LEBRON",
+    )
     args = parser.parse_args(argv)
 
-    application = RobotApplication(robot_id=args.robot_id)
+    application = RobotApplication(robot_id=args.robot_id.value)
     try:
         application.initialize_hardware()
         application.enter_idle()

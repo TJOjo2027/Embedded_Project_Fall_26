@@ -147,11 +147,11 @@ class RobotApplicationTests(unittest.TestCase):
             patch.object(robot, "RobotApplication", FakeApplication),
             patch.object(robot.time, "sleep", side_effect=KeyboardInterrupt),
         ):
-            result = robot.main(["2"])
+            result = robot.main(["LEBRON"])
 
         self.assertEqual(result, 0)
         self.assertEqual(events, [
-            ("create", 2),
+            ("create", "LEBRON"),
             ("initialize",),
             ("idle",),
             ("shutdown",),

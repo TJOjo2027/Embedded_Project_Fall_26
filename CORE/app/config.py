@@ -1,3 +1,5 @@
+from enum import Enum
+
 # Broker Settings
 BROKER = "broker.emqx.io"
 PORT = 1883
@@ -11,6 +13,28 @@ WEB_HOST = "0.0.0.0"
 WEB_PORT = 5000
 
 # Robot Settings
+class RobotId(str, Enum):
+    BRONNY = "BRONNY"
+    LEBRON = "LEBRON"
+
+    @classmethod
+    def _missing_(cls, value):
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in ("1", "robot1", "robot_1", "bronny"):
+                return cls.BRONNY
+            if normalized in ("2", "robot2", "robot_2", "lebron"):
+                return cls.LEBRON
+        if value == 1:
+            return cls.BRONNY
+        if value == 2:
+            return cls.LEBRON
+        return None
+
+    def __str__(self):
+        return self.value
+
+
 ROBOT_IDS = (1, 2)
 DEFAULT_ROBOT = 1
 SPEED_MIN = 1
