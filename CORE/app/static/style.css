@@ -91,7 +91,7 @@ h2 {
 }
 
 .camera-placeholder {
-    min-height: 500px;
+    aspect-ratio: 4 / 3;
     display: grid;
     place-items: center;
     color: var(--muted);
@@ -166,9 +166,10 @@ dd {
 
 #cam {
     width: 100%;
-    height: 500px;
+    aspect-ratio: 4 / 3;
+    height: auto;
     display: block;
-    object-fit: cover;
+    object-fit: contain;
     background: #12100d;
 }
 
@@ -186,8 +187,39 @@ dd {
     .operator-grid {
         grid-template-columns: 1fr;
     }
+}
 
-    .camera-placeholder {
-        min-height: 300px;
+@media (min-width: 801px) {
+    body {
+        overflow: hidden;
+    }
+
+    .station {
+        height: 100vh;
+        padding: 12px;
+        overflow: hidden;
+    }
+
+    .station-header {
+        margin-bottom: 10px;
+        padding: 6px 12px;
+    }
+
+    h1 {
+        font-size: clamp(1.5rem, 3vw, 2.4rem);
+    }
+
+    .operator-grid {
+        align-items: start;
+    }
+
+    .camera-panel {
+        width: min(100%, calc((100vh - 115px) * 4 / 3));
+        justify-self: start;
+    }
+
+    .control-panel {
+        max-height: calc(100vh - 115px);
+        overflow-y: auto;
     }
 }
