@@ -3,6 +3,23 @@ import time
 from .servo import Servo
 
 
+class Buzzer:
+    """Control the buzzer on Raspberry Pi GPIO board pin 31."""
+
+    def __init__(self, pin=31):
+        import RPi.GPIO as GPIO
+
+        self.GPIO = GPIO
+        self.pin = pin
+        self.GPIO.setmode(self.GPIO.BOARD)
+        self.GPIO.setup(self.pin, self.GPIO.OUT)
+        self.set(False)
+
+    def set(self, on):
+        level = self.GPIO.HIGH if on else self.GPIO.LOW
+        self.GPIO.output(self.pin, level)
+
+
 class Arm:
     """High-level control for the robot arm and claw."""
 
@@ -93,6 +110,12 @@ class Arm:
         self.claw_open = False
         self.claw_open_pulse = 2500
         self.claw_closed_pulse = 500
+        self.buzzer = None
+
+    def set_buzzer(self, on):
+        if self.buzzer is None:
+            self.buzzer = Buzzer()
+        self.buzzer.set(on)
 
     def initialize_servo_4(self, use_time=500):
         """Move only servo 4 to its defined raised-start target once."""

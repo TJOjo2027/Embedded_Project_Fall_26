@@ -25,7 +25,6 @@ class FakeDrive:
     def stop(self):
         self.calls.append(("stop",))
 
-
 class FakeArm:
     def __init__(self):
         self.calls = []
@@ -57,6 +56,9 @@ class FakeArm:
 
     def stop_all(self):
         self.calls.append(("stop_all",))
+
+    def set_buzzer(self, on):
+        self.calls.append(("set_buzzer", on))
 
     def stop_arm(self):
         self.calls.append(("stop_arm",))
@@ -265,7 +267,7 @@ class RobotApplicationTests(unittest.TestCase):
         self.assertEqual(self.drive.calls, [("stop",)])
         self.assertEqual(self.arm.calls, [("stop_all",)])
 
-    def test_buzzer_command_updates_state_only_when_active(self):
+    def test_buzzer_command_updates_state_and_hardware_when_active(self):
         handled = self.robot.handle_buzzer_command({
             "action": "buzzer",
             "state": "set",
@@ -281,6 +283,7 @@ class RobotApplicationTests(unittest.TestCase):
         })
         self.assertTrue(handled)
         self.assertTrue(self.robot.buzzer_on)
+        self.assertEqual(self.arm.calls, [("set_buzzer", True)])
 
     def test_mqtt_subscribes_to_numeric_robot_topics_and_status(self):
         mqtt = FakeMqtt()

@@ -322,6 +322,8 @@ class RobotApplication:
             return False
 
         self.buzzer_on = bool(payload[config.KEY_BUZZER_ON])
+        if self.arm is not None:
+            self.arm.set_buzzer(self.buzzer_on)
         return True
 
     def initialize_mqtt(self, mqtt=None):
