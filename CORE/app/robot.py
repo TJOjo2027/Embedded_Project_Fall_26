@@ -39,6 +39,7 @@ class RobotApplication:
         robot_id=None,
         drive=None,
         arm=None,
+        camera=None,
         speed_level=None,
         mqtt=None,
     ):
@@ -52,6 +53,7 @@ class RobotApplication:
         )
         self.drive = drive
         self.arm = arm
+        self.camera = camera
         self.mqtt = mqtt
         self._mqtt = mqtt
         self._mqtt_running = False
@@ -87,6 +89,43 @@ class RobotApplication:
             self.arm = Arm()
         if hasattr(self.arm, "initialize_start_position"):
             self.arm.initialize_start_position(use_time=500)
+
+    def initialize_camera(self, camera=None):
+        """Start the CameraSubsystem and register its HTTP stream URL."""
+        if camera is not None:
+            self.camera = camera
+
+        if self.camera is None:
+            try:
+                from CORE.subsystems.camera.camera import CameraSubsystem
+            except ModuleNotFoundError as error:
+                raise RuntimeError("Camera subsystem dependencies are missing") from error
+
+            self.camera = CameraSubsystem(
+                robot_id=self.robot_number,
+                port=5000,
+                resolution=(640, 480),
+                jpeg_quality=70,
+                host_ip="0.0.0.0",
+            )
+
+        self.camera.start()
+        self.publish_camera_status(online=True)
+
+    def publish_camera_status(self, online):
+        """Publish the ICD camera URL payload when MQTT is connected."""
+        if self.camera is None or self.robot_number is None:
+            return
+
+        topic = config.topic("camera", robot=self.robot_number)
+        payload = {
+            "robot_id": self.robot_number,
+            "url": self.camera.get_stream_url(),
+            "online": bool(online),
+        }
+
+        if self.mqtt is not None and hasattr(self.mqtt, "publish"):
+            self.mqtt.publish(topic, payload, qos=1, retain=True)
 
     def enter_idle(self):
         """Stop all motion and leave this robot waiting for selection."""
@@ -455,7 +494,10 @@ class RobotApplication:
         self._stop_arm_motion(stop_everything=True)
 
     def shutdown(self):
-        """Stop the robot and leave it idle."""
+        """Stop the robot and camera and leave it idle."""
+        self.publish_camera_status(online=False)
+        if self.camera is not None:
+            self.camera.stop()
         self._stop_arm_motion(stop_everything=True)
         self.enter_idle()
 
@@ -481,6 +523,8 @@ def main(argv=None):
         application.enter_idle()
         if hasattr(application, "initialize_mqtt"):
             application.initialize_mqtt()
+        if hasattr(application, "initialize_camera"):
+            application.initialize_camera()
         print(
             f"[ROBOT {args.robot_id}] IDLE; waiting for selection "
             "(MQTT connected)"
@@ -499,9 +543,9 @@ def main(argv=None):
         print(f"[ROBOT {args.robot_id}] MQTT setup failed: {error}")
         return 1
     finally:
+        application.shutdown()
         if hasattr(application, "shutdown_mqtt"):
             application.shutdown_mqtt()
-        application.shutdown()
 
     return 0
 

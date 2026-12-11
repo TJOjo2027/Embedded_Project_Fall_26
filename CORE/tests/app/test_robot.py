@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
 
-import robot
-from robot import RobotApplication
+import CORE.app.robot as robot
+from CORE.app.robot import RobotApplication
 
 
 class FakeDrive:
@@ -80,6 +80,7 @@ class FakeArm:
 class FakeMqtt:
     def __init__(self):
         self.subscriptions = {}
+        self.published = []
         self.connected = False
 
     def subscribe(self, topic, callback):
@@ -87,6 +88,10 @@ class FakeMqtt:
 
     def connect(self, timeout=10):
         self.connected = True
+
+    def publish(self, topic, payload, qos=1, retain=False):
+        self.published.append((topic, payload, qos, retain))
+        return True
 
     def disconnect(self):
         self.connected = False
@@ -341,6 +346,40 @@ class RobotApplicationTests(unittest.TestCase):
             ("idle",),
             ("shutdown",),
         ])
+
+    def test_camera_starts_and_publishes_online_status(self):
+        class FakeCamera:
+            def __init__(self):
+                self.started = False
+                self.stopped = False
+
+            def start(self):
+                self.started = True
+
+            def stop(self):
+                self.stopped = True
+
+            def get_stream_url(self):
+                return "http://192.168.6.168:5000/video_feed"
+
+        mqtt = FakeMqtt()
+        camera = FakeCamera()
+        robot_app = RobotApplication(robot_id="BRONNY", mqtt=mqtt, camera=camera)
+
+        robot_app.initialize_camera()
+
+        self.assertTrue(camera.started)
+        topic, payload, qos, retain = mqtt.published[-1]
+        self.assertEqual(topic, "Italian_Sando/robot1/camera/url")
+        self.assertEqual(payload["robot_id"], 1)
+        self.assertTrue(payload["online"])
+        self.assertEqual(payload["url"], "http://192.168.6.168:5000/video_feed")
+
+        robot_app.shutdown()
+
+        self.assertTrue(camera.stopped)
+        topic, payload, qos, retain = mqtt.published[-1]
+        self.assertFalse(payload["online"])
 
 
 if __name__ == "__main__":
