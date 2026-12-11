@@ -1,0 +1,29 @@
+Setup:
+
+Since you cannot ssh into the Pi, you will need to connect a monitor, keyboard, and mouse to the Pi.
+1. Connect a micro HDMI -> HDMI cable to one of the two microHDMI ports on the Pi. They are next to the USB-C power connection that we usually plug our power supply into. I will keep a micro HDMI -> HDMI cable in the cabinet
+2. Plug the other end of the HDMI cable into a monitor. The lab monitors do not use the HDMI port, so you can connect without removing any cables.
+3. We will not use the keyboard and mouse that go with the lab computer. I will have a keyboard and mouse in the cabinet. Connect these to the USB ports on the Pi
+4. Power on the Pi, and change the monitor input to HDMI. Don't forget to change it back to its original input when you are done.
+5. This should boot you up to a graphical interface on the Pi. Once it loads, open a terminal window (black screen icon near the top) and run the following commands.
+
+To recover the eth0 connection:
+
+sudo nmcli connection modify "Wired connection 1" ipv4.addresses 169.254.36.100/16 ipv4.method manual
+
+sudo nmcli connection up "Wired connection 1"
+
+ip addr (if successful, you will see the 169.254.36.100 connection under eth0)
+
+
+To recover the wlan0 connection:
+
+sudo nmcli connection add type wifi ifname wlan0 con-name netplan-wlan0-ECS-IoT ssid ECS-IoT
+
+sudo nmcli connection modify netplan-wlan0-ECS-IoT wifi.hidden yes
+
+sudo nmcli connection modify netplan-wlan0-ECS-IoT wifi-sec.key-mgmt wpa-psk wifi-sec.psk "2017IoTDev"
+
+sudo nmcli connection up netplan-wlan0-ECS-IoT
+
+ip addr (if successful, you will see the 192.168.6.x connection under wlan0)
