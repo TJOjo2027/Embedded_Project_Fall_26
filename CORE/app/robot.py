@@ -30,9 +30,9 @@ class RobotApplication:
     IDLE = "IDLE"
     ACTIVE = "ACTIVE"
     ARM_MOTION_INTERVAL = 0.1
-    ARM_MOTION_INCREMENT = 0.2
+    ARM_MOTION_INCREMENT = 0.3
     ARM_SERVO_MOVE_TIME_MS = 50
-    ROTATION_SERVO_MOVE_TIME_MS = 100
+    ROTATION_SERVO_MOVE_TIME_MS = 75
 
     def __init__(
         self,
