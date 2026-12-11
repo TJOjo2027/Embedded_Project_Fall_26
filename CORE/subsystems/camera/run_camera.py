@@ -60,6 +60,9 @@ if __name__ == "__main__":
     print("Open:", camera.get_stream_url().replace("/video_feed", ""))
     print("Direct stream:", camera.get_stream_url())
 
+    print(1)
+    servo_id = 1
+
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
