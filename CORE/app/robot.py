@@ -64,6 +64,7 @@ class RobotApplication:
         self._arm_motion_stop = None
         self._arm_active_actions = set()
         self._arm_motion_lock = threading.Lock()
+        self._selection_lock = threading.Lock()
 
     @staticmethod
     def _robot_number(robot_id):
@@ -139,10 +140,15 @@ class RobotApplication:
         self.state = self.ACTIVE
 
     def set_selected(self, selected):
-        if selected:
-            self.enter_active()
-        else:
-            self.enter_idle()
+        with self._selection_lock:
+            if selected:
+                if self.state == self.ACTIVE:
+                    return
+                self.enter_active()
+            else:
+                if self.state == self.IDLE:
+                    return
+                self.enter_idle()
 
     def set_speed_level(self, speed_level):
         self.speed_level = max(

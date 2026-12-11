@@ -272,6 +272,14 @@ class RobotApplicationTests(unittest.TestCase):
         self.assertEqual(self.drive.calls, [("stop",)])
         self.assertEqual(self.arm.calls, [("stop_all",)])
 
+    def test_repeated_deselection_does_not_repeat_stop(self):
+        self.robot.set_selected(True)
+        self.robot.set_selected(False)
+        self.robot.set_selected(False)
+
+        self.assertEqual(self.drive.calls, [("stop",)])
+        self.assertEqual(self.arm.calls, [("stop_all",)])
+
     def test_buzzer_command_updates_state_and_hardware_when_active(self):
         handled = self.robot.handle_buzzer_command({
             "action": "buzzer",
