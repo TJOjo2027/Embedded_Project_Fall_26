@@ -1,6 +1,7 @@
 import time
 
 from .servo import Servo
+from CORE.subsystems.i2c_bus import open_i2c_bus
 
 
 class Buzzer:
@@ -36,11 +37,7 @@ class Arm:
     def __init__(self, bus=None, servo_ids=None, deviations=None):
         # Open the Raspberry Pi I2C bus when no fake bus is supplied for testing.
         if bus is None:
-            try:
-                from smbus2 import SMBus
-            except ImportError as error:
-                raise RuntimeError("smbus2 is required to control the arm") from error
-            bus = SMBus(1)
+            bus = open_i2c_bus()
 
         # Match the physical servo IDs used in the precise servo orientation test.
         if servo_ids is None:
@@ -226,10 +223,17 @@ class Arm:
 
     def stop_all(self):
         """Stop the arm and rotation servos at their current positions."""
-        # A zero-duration command holds each servo at its current target.
-        self.first_servo.set_position(self.first_position, 0)
-        self.third_servo.set_position(self.third_position, 0)
-        self.rotate_servo.set_position(self.rotate_position, 0)
+        # I/O may already have failed during startup or disconnection. Best-effort
+        # cleanup must never replace the original application error.
+        for servo, position in (
+            (self.first_servo, self.first_position),
+            (self.third_servo, self.third_position),
+            (self.rotate_servo, self.rotate_position),
+        ):
+            try:
+                servo.set_position(position, 0)
+            except RuntimeError:
+                pass
 
     def stop_arm(self):
         """Hold only the three coordinated arm joints."""

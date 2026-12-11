@@ -488,9 +488,12 @@ class RobotApplication:
             self.mqtt.disconnect()
 
     def stop_all(self):
-        """Use the same safety action for idle, shutdown, and timeout cases."""
+        """Use the same safety action for idle, shutdown, and timeout states."""
         if self.drive is not None:
-            self.drive.stop()
+            try:
+                self.drive.stop()
+            except (OSError, RuntimeError):
+                pass
         self._stop_arm_motion(stop_everything=True)
 
     def shutdown(self):
