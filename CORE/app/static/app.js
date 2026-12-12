@@ -1,4 +1,3 @@
-let currentCameraRobot = null;
 let cameraRetryTimer = null;
 
 const MAPPED_KEYS = new Set([
@@ -8,6 +7,13 @@ const MAPPED_KEYS = new Set([
 ]);
 
 const heldByPage = new Set();
+
+const ROBOT_NAMES = {
+    1: "BRONNY",
+    2: "LEBRON"
+};
+
+const cameraRetryTimers = {};
 
 async function sendKey(code, type) {
     await fetch("/api/key", {
@@ -51,10 +57,16 @@ function updateState(state) {
     setCamera(selected);
 
     document.getElementById("connection-status").textContent =
-        "Selected Robot: " + selected;
+        "Selected Robot: " + (ROBOT_NAMES[selected] || selected);
     document.getElementById("speed").textContent = robot.speed;
     document.getElementById("claw-state").textContent =
         robot.claw_open ? "Open" : "Closed";
+    document.getElementById("claw-angle").textContent =
+        formatAngle(robot.claw_rotation_angle);
+    document.getElementById("bronny-angle").textContent =
+        formatAngle(state.robots["1"].claw_rotation_angle);
+    document.getElementById("lebron-angle").textContent =
+        formatAngle(state.robots["2"].claw_rotation_angle);
     document.getElementById("buzzer-state").textContent =
         robot.buzzer_on ? "On" : "Off";
     document.getElementById("held-keys").textContent =
@@ -93,7 +105,7 @@ function formatRobotMessage(text) {
         return text;
     }
 
-    return "ROBOT " + match[1] + ": " + match[2].trim();
+    return (ROBOT_NAMES[match[1]] || "ROBOT " + match[1]) + ": " + match[2].trim();
 }
 
 async function pollState() {
@@ -112,58 +124,60 @@ async function pollState() {
 setInterval(pollState, 200);
 pollState();
 
-function showNoSignal(selectedRobot) {
-    const camera = document.getElementById("cam");
-    const noSignal = document.getElementById("no-signal");
-    let noSignalText = document.getElementById("no-signal-text");
-    if (!noSignalText) {
-        noSignalText = document.createElement("span");
-        noSignalText.id = "no-signal-text";
-        noSignal.appendChild(noSignalText);
+function showNoSignal(robotId) {
+    const camera = document.getElementById("cam-" + robotId);
+    const noSignal = document.getElementById("no-signal-" + robotId);
+    const name = ROBOT_NAMES[robotId] || "Robot " + robotId;
+
+    if (camera) {
+        camera.hidden = true;
     }
-    camera.hidden = true;
-    noSignal.hidden = false;
-    noSignalText.textContent = selectedRobot
-        ? "Robot " + selectedRobot + " camera feed unavailable"
-        : "Camera feed unavailable";
+    if (noSignal) {
+        noSignal.hidden = false;
+        noSignal.querySelector("span").textContent = name + " camera feed unavailable";
+    }
 }
 
-function setCamera(selectedRobot) {
-    if (selectedRobot === currentCameraRobot) {
+function setCamera(robotId) {
+    const camera = document.getElementById("cam-" + robotId);
+    const noSignal = document.getElementById("no-signal-" + robotId);
+
+    if (!camera || !noSignal) {
         return;
     }
 
-    currentCameraRobot = selectedRobot;
-    clearTimeout(cameraRetryTimer);
-
-    const camera = document.getElementById("cam");
-    const noSignal = document.getElementById("no-signal");
-
-    if (![1, 2].includes(selectedRobot)) {
-        showNoSignal(selectedRobot);
-        return;
-    }
-
-    showNoSignal(selectedRobot);
-
-    const cameraUrl = "/camera/" + selectedRobot + "/video_feed";
     camera.onload = function () {
         noSignal.hidden = true;
         camera.hidden = false;
     };
     camera.onerror = function () {
-        showNoSignal(selectedRobot);
-        cameraRetryTimer = setTimeout(function () {
-            setCameraUrlAfterRetry(selectedRobot);
+        showNoSignal(robotId);
+        clearTimeout(cameraRetryTimers[robotId]);
+        cameraRetryTimers[robotId] = setTimeout(function () {
+            camera.src = "/camera/" + robotId + "/video_feed";
         }, 2000);
     };
-    camera.src = cameraUrl;
+
+    camera.src = "/camera/" + robotId + "/video_feed";
 }
 
-function setCameraUrlAfterRetry(selectedRobot) {
-    const camera = document.getElementById("cam");
-    if ([1, 2].includes(selectedRobot)) {
-        showNoSignal(selectedRobot);
-        camera.src = "/camera/" + selectedRobot + "/video_feed";
+let camerasStarted = false;
+
+function setCameras() {
+    if (camerasStarted) {
+        return;
     }
+
+    camerasStarted = true;
+    setCamera(1);
+    setCamera(2);
+}
+
+function formatAngle(angle) {
+    const value = typeof angle === "number" ? angle : 0;
+    const rounded = Math.round(value);
+    if (rounded > 0) {
+        return "+" + rounded + "°";
+    }
+    return rounded + "°";
 }

@@ -1,11 +1,13 @@
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
 
 import config
 from remote_observer import RemoteObserver
+import remote_observer
 
 
 class FakeMqtt:
@@ -152,6 +154,26 @@ class RemoteObserverCommandTests(unittest.TestCase):
             config.KEY_MSG_ID: 7,
             config.KEY_RECEIVED: True,
         })
+
+    def test_claw_rotation_estimate_tracks_left_and_right_hold(self):
+        self.observer.handle_key("ArrowRight", "keydown")
+        self.observer._claw_rotation_last_update[1] = 10.0
+
+        with patch.object(remote_observer.time, "monotonic", return_value=12.0):
+            self.observer._update_claw_rotation(1)
+
+        state = self.observer.get_state()
+        self.assertEqual(state["robots"]["1"]["claw_rotation_angle"], 90.0)
+
+        self.observer.handle_key("ArrowRight", "keyup")
+        self.observer.handle_key("ArrowLeft", "keydown")
+        self.observer._claw_rotation_last_update[1] = 20.0
+
+        with patch.object(remote_observer.time, "monotonic", return_value=22.0):
+            self.observer._update_claw_rotation(1)
+
+        state = self.observer.get_state()
+        self.assertEqual(state["robots"]["1"]["claw_rotation_angle"], 0.0)
 
 
 if __name__ == "__main__":

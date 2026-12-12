@@ -15,6 +15,7 @@ class RemoteObserver:
         self._last_page_seen = time.monotonic()
         self._running = False
         self._lock = threading.RLock()
+        self._claw_rotation_last_update = {}
 
         self._mqtt.subscribe(config.topic("observer"), self.on_observer_message)
 
@@ -33,10 +34,25 @@ class RemoteObserver:
                 if event == "keydown":
                     if code not in robot.held_keys:
                         robot.held_keys.add(code)
+                        if code in ("ArrowLeft", "ArrowRight"):
+                            self._claw_rotation_last_update.setdefault(
+                                self._selected_robot,
+                                time.monotonic(),
+                            )
                         self.send_command(subsystem, action, "start")
                 elif event == "keyup":
                     if code in robot.held_keys:
+                        if code in ("ArrowLeft", "ArrowRight"):
+                            self._update_claw_rotation(self._selected_robot)
                         robot.held_keys.remove(code)
+                        if not any(
+                            held in ("ArrowLeft", "ArrowRight")
+                            for held in robot.held_keys
+                        ):
+                            self._claw_rotation_last_update.pop(
+                                self._selected_robot,
+                                None,
+                            )
                         self.send_command(subsystem, action, "stop")
 
             elif mode == "toggle" and event == "keydown":
@@ -105,21 +121,27 @@ class RemoteObserver:
             if robot_id not in self._robots:
                 return
 
+            self._update_claw_rotation(robot_id)
+
             stop_action = config.KEYMAP["Escape"][1]
             self.send_command("drive", stop_action, "stop", robot_id=robot_id)
             self.send_command("claw", stop_action, "stop", robot_id=robot_id)
 
             self._robots[robot_id].held_keys.clear()
+            self._claw_rotation_last_update.pop(robot_id, None)
 
     def get_state(self):
         with self._lock:
             self._last_page_seen = time.monotonic()
+            for robot_id in config.ROBOT_IDS:
+                self._update_claw_rotation(robot_id)
 
             robots = {}
             for robot_id, robot in self._robots.items():
                 robots[str(robot_id)] = {
                     "speed": robot.speed,
                     "claw_open": robot.claw_open,
+                    "claw_rotation_angle": round(robot.claw_rotation_angle, 1),
                     "buzzer_on": robot.buzzer_on,
                     "held_keys": sorted(robot.held_keys),
                 }
@@ -194,6 +216,8 @@ class RemoteObserver:
 
             for robot_id in config.ROBOT_IDS:
                 self.stop_all(robot_id)
+                self._robots[robot_id].claw_rotation_angle = 0.0
+                self._claw_rotation_last_update.pop(robot_id, None)
 
             offline_status = {
                 config.KEY_ONLINE: False,
@@ -211,6 +235,9 @@ class RemoteObserver:
             with self._lock:
                 if not self._running:
                     return
+
+                for robot_id in config.ROBOT_IDS:
+                    self._update_claw_rotation(robot_id)
 
                 heartbeat = {
                     config.KEY_ONLINE: True,
@@ -236,3 +263,29 @@ class RemoteObserver:
             for robot_id, robot in self._robots.items():
                 if robot.held_keys:
                     self.stop_all(robot_id)
+
+    def _update_claw_rotation(self, robot_id):
+        with self._lock:
+            last_update = self._claw_rotation_last_update.get(robot_id)
+            if last_update is None:
+                return
+
+            now = time.monotonic()
+            elapsed = max(0.0, now - last_update)
+            self._claw_rotation_last_update[robot_id] = now
+
+            robot = self._robots[robot_id]
+            direction = 0.0
+            if "ArrowLeft" in robot.held_keys:
+                direction -= 1.0
+            if "ArrowRight" in robot.held_keys:
+                direction += 1.0
+
+            degrees_per_second = 45.0
+            robot.claw_rotation_angle = max(
+                -90.0,
+                min(
+                    90.0,
+                    robot.claw_rotation_angle + direction * degrees_per_second * elapsed,
+                ),
+            )
