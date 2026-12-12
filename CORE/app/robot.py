@@ -157,9 +157,11 @@ class RobotApplication:
         )
 
     def speed_percent(self):
-        """Map the ICD speed level 1-5 to the drive subsystem's 0-100 scale."""
-        level = max(config.SPEED_MIN, min(config.SPEED_MAX, self.speed_level))
-        return int(level * 20)
+        """Return the configured station speed as a direct 10-100 percent value."""
+        return max(
+            config.SPEED_MIN,
+            min(config.SPEED_MAX, int(self.speed_level)),
+        )
 
     def handle_drive_command(self, payload):
         """Apply one drive command payload to the drive subsystem."""

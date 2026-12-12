@@ -37,9 +37,9 @@ class RobotId(str, Enum):
 
 ROBOT_IDS = (1, 2)
 DEFAULT_ROBOT = 1
-SPEED_MIN = 1
-SPEED_MAX = 5
-SPEED_DEFAULT = 3
+SPEED_MIN = 10
+SPEED_MAX = 100
+SPEED_DEFAULT = 50
 
 # Timing Settings (Claude wrote site -> robot functionality for connection loss edge cases on the site)
 HEARTBEAT_PERIOD = 0.5      # how often "operator online" is published
@@ -84,7 +84,7 @@ QOS_COMMAND = 1             # commands, heartbeat, messages: delivery confirmed
 # Key Name Settings
 KEY_ACTION = "action"
 KEY_STATE = "state"
-KEY_SPEED = "speed_level"       # 1-5, in every drive command
+KEY_SPEED = "speed_level"       # 10-100 percent, in every drive command
 KEY_CLAW_OPEN = "claw_open"     # true = open, false = closed (with action "claw_toggle")
 KEY_BUZZER_ON = "buzzer_on"     # true = sounding
 
@@ -124,8 +124,8 @@ KEYMAP = {
     "KeyD":       ("drive",  "right",      "hold",   0),
     "KeyQ":       ("drive",  "rotate_ccw", "hold",   0),
     "KeyE":       ("drive",  "rotate_cw",  "hold",   0),
-    "Equal":      ("drive",  "set_speed",  "speed",  +1),   # + key
-    "Minus":      ("drive",  "set_speed",  "speed",  -1),
+    "Equal":      ("drive",  "set_speed",  "speed",  +10),   # + key
+    "Minus":      ("drive",  "set_speed",  "speed",  -10),
     "ArrowUp":    ("claw",   "up",         "hold",   0),
     "ArrowDown":  ("claw",   "down",       "hold",   0),
     "ArrowLeft":  ("claw",   "rotate_ccw", "hold",   0),
