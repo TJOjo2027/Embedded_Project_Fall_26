@@ -498,17 +498,28 @@ class RobotApplication:
         if self.drive is not None:
             try:
                 self.drive.stop()
-            except (OSError, RuntimeError):
+            except Exception:
                 pass
-        self._stop_arm_motion(stop_everything=True)
+        try:
+            self._stop_arm_motion(stop_everything=True)
+        except Exception:
+            pass
 
     def shutdown(self):
         """Stop the robot and camera and leave it idle."""
-        self.publish_camera_status(online=False)
+        try:
+            self.publish_camera_status(online=False)
+        except Exception:
+            pass
+
         if self.camera is not None:
-            self.camera.stop()
-        self._stop_arm_motion(stop_everything=True)
-        self.enter_idle()
+            try:
+                self.camera.stop()
+            except Exception:
+                pass
+
+        self.stop_all()
+        self.state = self.IDLE
 
 
 def main(argv=None):
@@ -552,9 +563,11 @@ def main(argv=None):
         print(f"[ROBOT {args.robot_id}] MQTT setup failed: {error}")
         return 1
     finally:
-        application.shutdown()
-        if hasattr(application, "shutdown_mqtt"):
-            application.shutdown_mqtt()
+        try:
+            application.shutdown()
+        finally:
+            if hasattr(application, "shutdown_mqtt"):
+                application.shutdown_mqtt()
 
     return 0
 

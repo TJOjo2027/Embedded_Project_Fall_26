@@ -164,7 +164,9 @@ dd {
     color: var(--muted);
 }
 
-#cam {
+#cam,
+#cam-1,
+#cam-2 {
     width: 100%;
     aspect-ratio: 4 / 3;
     height: auto;
@@ -174,8 +176,50 @@ dd {
 }
 
 #cam[hidden],
-#no-signal[hidden] {
+#cam-1[hidden],
+#cam-2[hidden],
+#no-signal[hidden],
+#no-signal-1[hidden],
+#no-signal-2[hidden] {
     display: none;
+}
+
+.split-cameras {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.camera-feed {
+    position: relative;
+    min-width: 0;
+}
+
+.camera-feed + .camera-feed {
+    border-left: 2px solid var(--gold);
+}
+
+.camera-label {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    left: 10px;
+    padding: 7px 10px;
+    border: 1px solid rgba(219, 239, 220, 0.35);
+    border-radius: 999px;
+    background: rgba(23, 19, 15, 0.88);
+    color: #dbefdc;
+    font-family: Arial, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.camera-label small {
+    color: var(--gold);
+    font-size: 0.75rem;
 }
 
 @media (max-width: 800px) {
@@ -186,6 +230,15 @@ dd {
 
     .operator-grid {
         grid-template-columns: 1fr;
+    }
+
+    .split-cameras {
+        grid-template-columns: 1fr;
+    }
+
+    .camera-feed + .camera-feed {
+        border-left: 0;
+        border-top: 2px solid var(--gold);
     }
 }
 
@@ -214,8 +267,8 @@ dd {
     }
 
     .camera-panel {
-        width: min(100%, calc((100vh - 115px) * 4 / 3));
-        justify-self: start;
+        width: 100%;
+        justify-self: stretch;
     }
 
     .control-panel {

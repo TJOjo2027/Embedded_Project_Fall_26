@@ -5,6 +5,9 @@ from mqtt_client import MqttClient
 from remote_observer import RemoteObserver
 
 
+robot_names = {1: "BRONNY", 2: "LEBRON"}
+
+
 def run_terminal():
     """Run the supplied RemoteObserver without requiring Flask."""
     mqtt = MqttClient(
@@ -85,7 +88,12 @@ def run_web():
     def camera_video_feed(robot_id):
         upstream = open_camera(robot_id, "/video_feed")
         if upstream is None:
-            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+            return Response(
+                "{} camera unreachable".format(
+                    robot_names.get(robot_id, "Robot {}".format(robot_id))
+                ),
+                status=502,
+            )
         content_type = upstream.headers.get(
             "Content-Type", "multipart/x-mixed-replace; boundary=frame"
         )
@@ -110,7 +118,12 @@ def run_web():
     def camera_snapshot(robot_id):
         upstream = open_camera(robot_id, "/snapshot.jpg")
         if upstream is None:
-            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+            return Response(
+                "{} camera unreachable".format(
+                    robot_names.get(robot_id, "Robot {}".format(robot_id))
+                ),
+                status=502,
+            )
         with upstream:
             return Response(
                 upstream.read(),
@@ -121,7 +134,12 @@ def run_web():
     def camera_status(robot_id):
         upstream = open_camera(robot_id, "/status")
         if upstream is None:
-            return Response("Robot {} camera unreachable".format(robot_id), status=502)
+            return Response(
+                "{} camera unreachable".format(
+                    robot_names.get(robot_id, "Robot {}".format(robot_id))
+                ),
+                status=502,
+            )
         with upstream:
             return Response(
                 upstream.read(),

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Italian Sando Remote Operator Station</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
 </head>
 <body>
     <main class="station">
@@ -13,15 +13,26 @@
                 <p class="station-kicker">Italian Sando</p>
                 <h1>Remote Operator Station</h1>
             </div>
-            <div id="connection-status" class="status">Selected Robot: 1</div>
+            <div id="connection-status" class="status">Selected Robot: BRONNY</div>
         </header>
 
         <section class="operator-grid">
-            <div class="camera-panel">
-                <img id="cam" alt="Selected robot camera feed" hidden>
-                <div id="no-signal" class="camera-placeholder">
-                    <span id="no-signal-text">Camera feed unavailable</span>
-                </div>
+            <div class="camera-panel split-cameras">
+                <section class="camera-feed" data-camera-robot="1">
+                    <div class="camera-label"><span>BRONNY</span><small id="bronny-angle">0°</small></div>
+                    <img id="cam-1" alt="BRONNY camera feed" hidden>
+                    <div id="no-signal-1" class="camera-placeholder">
+                        <span>BRONNY camera feed unavailable</span>
+                    </div>
+                </section>
+
+                <section class="camera-feed" data-camera-robot="2">
+                    <div class="camera-label"><span>LEBRON</span><small id="lebron-angle">0°</small></div>
+                    <img id="cam-2" alt="LEBRON camera feed" hidden>
+                    <div id="no-signal-2" class="camera-placeholder">
+                        <span>LEBRON camera feed unavailable</span>
+                    </div>
+                </section>
             </div>
 
             <aside class="control-panel">
@@ -36,6 +47,8 @@
                         <dd id="buzzer-state">Off</dd>
                         <dt>Held Keys</dt>
                         <dd id="held-keys">None</dd>
+                        <dt>Claw Angle</dt>
+                        <dd id="claw-angle">0°</dd>
                     </dl>
                 </section>
 
@@ -47,6 +60,6 @@
         </section>
     </main>
 
-    <script src="{{ url_for('static', filename='app.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v=5"></script>
 </body>
 </html>

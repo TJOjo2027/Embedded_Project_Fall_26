@@ -1,6 +1,8 @@
 """Field Observer MQTT interface for the Remote Operator."""
 
 import json
+import threading
+import time
 
 try:
     import config
@@ -17,7 +19,9 @@ class FieldObserver:
         self.broker_host = broker_host or config.BROKER
         self.broker_port = broker_port or config.PORT
         self.last_acknowledge = None
+        self.last_sent_msg_id = None
         self._next_msg_id = 1
+        self._ack_lock = threading.Lock()
 
         self.mqtt = MqttClient(
             broker=self.broker_host,
@@ -27,12 +31,21 @@ class FieldObserver:
         )
         self.mqtt.subscribe(config.topic("ack"), self._on_acknowledge)
 
+        # Internal event to signal when an acknowledgement is received
+        self._ack_event = threading.Event()
+
     def _on_acknowledge(self, topic, payload):
         """Store the Remote Operator read receipt for terminal display."""
         try:
-            self.last_acknowledge = json.loads(payload)
+            acknowledgement = json.loads(payload)
         except (json.JSONDecodeError, TypeError):
-            self.last_acknowledge = payload
+            acknowledgement = payload
+
+        with self._ack_lock:
+            self.last_acknowledge = acknowledgement
+
+        # Signal that an acknowledgement has been received
+        self._ack_event.set()
 
     def connect(self, timeout=10):
         """Connect to the configured MQTT broker."""
@@ -51,10 +64,16 @@ class FieldObserver:
         if not text.strip():
             raise ValueError("text cannot be empty")
 
+        msg_id = self._next_msg_id
+        self.last_sent_msg_id = msg_id
+        with self._ack_lock:
+            self.last_acknowledge = None
+        self._ack_event.clear()
+
         payload = {
             config.KEY_SENDER: "Field Observer",
             config.KEY_TEXT: f"ROBOT_{robot_number}:{text.strip()}",
-            config.KEY_MSG_ID: self._next_msg_id,
+            config.KEY_MSG_ID: msg_id,
         }
         self._next_msg_id += 1
 
@@ -66,7 +85,27 @@ class FieldObserver:
 
     def get_acknowledge(self):
         """Return the latest acknowledgement received from the Remote Operator."""
-        return self.last_acknowledge
+        with self._ack_lock:
+            return self.last_acknowledge
+
+    def wait_for_acknowledgement(self, msg_id, timeout=10):
+        """Wait for the acknowledgement matching msg_id."""
+        deadline = time.monotonic() + timeout
+
+        while time.monotonic() < deadline:
+            with self._ack_lock:
+                acknowledgement = self.last_acknowledge
+
+            if isinstance(acknowledgement, dict):
+                if (
+                    acknowledgement.get(config.KEY_MSG_ID) == msg_id
+                    and acknowledgement.get(config.KEY_RECEIVED) is True
+                ):
+                    return True
+
+            self._ack_event.wait(timeout=min(0.05, deadline - time.monotonic()))
+
+        return False
 
 
 def main():
@@ -94,12 +133,13 @@ def main():
             text = input("Text to send: ").strip()
             if observer.send_text(int(robot_text), text):
                 print("Message sent")
+                msg_id = observer.last_sent_msg_id
+                if observer.wait_for_acknowledgement(msg_id, timeout=10):
+                    print("Received by Remote Operator!")
+                else:
+                    print("Acknowledgement timed out: Remote Operator did not respond.")
             else:
                 print("Message could not be sent")
-
-            acknowledgement = observer.get_acknowledge()
-            if acknowledgement is not None:
-                print(f"Acknowledgement: {acknowledgement}")
 
     except (ConnectionError, TypeError, ValueError) as error:
         print(f"Error: {error}")
