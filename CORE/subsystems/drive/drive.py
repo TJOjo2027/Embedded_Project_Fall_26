@@ -1,7 +1,7 @@
 from smbus2 import i2c_msg
 from CORE.subsystems.i2c_bus import open_i2c_bus
 
-I2C_BUS = 21
+I2C_BUS = 1
 I2C_ADDR = 0x7A
 
 bus = open_i2c_bus()
