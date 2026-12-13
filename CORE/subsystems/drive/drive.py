@@ -1,10 +1,9 @@
-from smbus2 import i2c_msg
-from CORE.subsystems.i2c_bus import open_i2c_bus
+from smbus2 import SMBus, i2c_msg
 
 I2C_BUS = 1
 I2C_ADDR = 0x7A
 
-bus = open_i2c_bus()
+bus = SMBus(I2C_BUS)
 
 class motor:
     ### Initialize the motor with a position, left/right designation, register, and speed
